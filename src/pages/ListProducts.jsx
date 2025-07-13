@@ -1,344 +1,613 @@
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+// src/pages/ListCategories.jsx
+
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  DollarSign,
-  Edit,
-  Eye,
-  Filter,
-  Package,
-  Palette,
-  Plus,
-  Ruler,
-  Search,
-  Star,
-  Trash2,
-} from "lucide-react";
-import React, { useState } from "react";
-import { useAdmin } from "../context/AdminContext";
+	AlertCircle,
+	Edit,
+	Eye,
+	Filter,
+	Globe,
+	Lock,
+	Package,
+	Palette,
+	Plus,
+	RefreshCw,
+	Search,
+	Trash2,
+	Users,
+} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useVendor } from '../context/VendorContext';
 
-const ListProducts = () => {
-  const { getAllProducts } = useAdmin();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedTab, setSelectedTab] = useState("all");
-  const [sortBy, setSortBy] = useState("newest");
+const ListCategories = () => {
+	const {
+		// Core Data
+		categories,
+		vendor,
 
-  const allProducts = getAllProducts();
+		// State
+		isAuthenticated,
+		loading,
+		error,
+		dataLoaded,
 
-  // Get unique categories for filter
-  // const categories = [
-  // 	...new Set(allProducts.map((product) => product.category).filter(Boolean)),
-  // ];
+		// Functions
+		deleteCategory,
+		refreshData,
+		clearError,
+		addNotification,
 
-  const filteredProducts = allProducts.filter((product) => {
-    const matchesSearch =
-      product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.style.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.vendorName.toLowerCase().includes(searchQuery.toLowerCase());
+		// Helper Functions
+		formatDate,
+	} = useVendor();
 
-    const matchesTab =
-      selectedTab === "all" || product.category === selectedTab;
+	const navigate = useNavigate();
 
-    return matchesSearch && matchesTab;
-  });
+	// Local state
+	const [searchQuery, setSearchQuery] = useState('');
+	const [selectedTab, setSelectedTab] = useState('all');
+	const [categoryType, setCategoryType] = useState('all'); // 'all', 'global', 'vendor'
+	const [sortBy, setSortBy] = useState('newest');
+	const [deleting, setDeleting] = useState({});
+	const [refreshing, setRefreshing] = useState(false);
+	const [globalCategories, setGlobalCategories] = useState([]);
+	const [vendorCategories, setVendorCategories] = useState([]);
 
-  const sortedProducts = [...filteredProducts].sort((a, b) => {
-    switch (sortBy) {
-      case "newest":
-        return b.id - a.id;
-      case "oldest":
-        return a.id - b.id;
-      case "name":
-        return a.title.localeCompare(b.title);
-      case "rating":
-        return (b.rating || 0) - (a.rating || 0);
-      case "vendor":
-        return a.vendorName.localeCompare(b.vendorName);
-      default:
-        return 0;
-    }
-  });
+	// ====================== CATEGORY PROCESSING ======================
 
-  const productStats = {
-    total: allProducts.length,
-    kitchen: allProducts.filter((product) => product.category === "Kitchen")
-      .length,
-    livingRoom: allProducts.filter(
-      (product) => product.category === "Living Room"
-    ).length,
-    bedroom: allProducts.filter((product) => product.category === "Bedroom")
-      .length,
-    avgRating:
-      allProducts.length > 0
-        ? (
-            allProducts.reduce(
-              (sum, product) => sum + (product.rating || 0),
-              0
-            ) / allProducts.length
-          ).toFixed(1)
-        : 0,
-  };
+	// Process categories to separate global and vendor-specific
+	useEffect(() => {
+		if (categories && categories.length > 0) {
+			// Separate global and vendor-specific categories
+			const global = categories.filter(
+				(cat) =>
+					!cat.vendorId || // No vendorId means global
+					cat.isGlobal === true || // Explicitly marked as global
+					cat.type === 'global' // Type is global
+			);
 
-  return (
-    <div className="space-y-6">
-      {/* Breadcrumb */}
-      {/* <div className="flex items-center space-x-2 text-sm text-gray-600">
-				<span>Admin</span>
-				<span>/</span>
-				<span className="text-gray-900 font-medium">List Products</span>
-			</div> */}
+			const vendorSpecific = categories.filter(
+				(cat) =>
+					cat.vendorId &&
+					cat.vendorId === vendor?._id && // Belongs to current vendor
+					cat.isGlobal !== true && // Not marked as global
+					cat.type !== 'global' // Not global type
+			);
 
-      {/* Page Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Product Management
-          </h1>
-          <p className="text-gray-600 mt-1">
-            Manage all design products across vendors.
-          </p>
-        </div>
-        <Button>
-          <Plus className="w-4 h-4 mr-2" />
-          Add Product
-        </Button>
-      </div>
+			setGlobalCategories(global);
+			setVendorCategories(vendorSpecific);
+		}
+	}, [categories, vendor]);
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Total Products</p>
-                <p className="text-2xl font-bold">{productStats.total}</p>
-              </div>
-              <Package className="w-8 h-8 text-blue-500" />
-            </div>
-          </CardContent>
-        </Card>
+	// Get combined categories based on filter
+	const getAllCategories = () => {
+		switch (categoryType) {
+			case 'global':
+				return globalCategories;
+			case 'vendor':
+				return vendorCategories;
+			default:
+				return [...globalCategories, ...vendorCategories];
+		}
+	};
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Kitchen</p>
-                <p className="text-2xl font-bold text-orange-600">
-                  {productStats.kitchen}
-                </p>
-              </div>
-              <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-            </div>
-          </CardContent>
-        </Card>
+	// Enhanced filtering logic
+	const filteredCategories = getAllCategories().filter((category) => {
+		const matchesSearch =
+			category.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+			category.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+			category.type?.toLowerCase().includes(searchQuery.toLowerCase());
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Living Room</p>
-                <p className="text-2xl font-bold text-green-600">
-                  {productStats.livingRoom}
-                </p>
-              </div>
-              <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-            </div>
-          </CardContent>
-        </Card>
+		const matchesTab =
+			selectedTab === 'all' ||
+			category.title?.toLowerCase().includes(selectedTab.toLowerCase()) ||
+			category.type?.toLowerCase() === selectedTab.toLowerCase();
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Bedroom</p>
-                <p className="text-2xl font-bold text-purple-600">
-                  {productStats.bedroom}
-                </p>
-              </div>
-              <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
-            </div>
-          </CardContent>
-        </Card>
+		return matchesSearch && matchesTab;
+	});
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Avg Rating</p>
-                <p className="text-2xl font-bold">{productStats.avgRating}</p>
-              </div>
-              <Star className="w-8 h-8 text-yellow-500" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+	// Enhanced sorting logic
+	const sortedCategories = [...filteredCategories].sort((a, b) => {
+		switch (sortBy) {
+			case 'newest':
+				return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+			case 'oldest':
+				return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+			case 'name':
+				return (a.title || '').localeCompare(b.title || '');
+			case 'type':
+				return (a.type || '').localeCompare(b.type || '');
+			default:
+				return 0;
+		}
+	});
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-            <Tabs
-              value={selectedTab}
-              onValueChange={setSelectedTab}
-              className="w-full md:w-auto"
-            >
-              <TabsList>
-                <TabsTrigger value="all">
-                  All ({productStats.total})
-                </TabsTrigger>
-                <TabsTrigger value="Kitchen">
-                  Kitchen ({productStats.kitchen})
-                </TabsTrigger>
-                <TabsTrigger value="Living Room">
-                  Living Room ({productStats.livingRoom})
-                </TabsTrigger>
-                <TabsTrigger value="Bedroom">
-                  Bedroom ({productStats.bedroom})
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+	// Enhanced category stats calculation
+	const categoryStats = {
+		total: getAllCategories().length,
+		global: globalCategories.length,
+		vendor: vendorCategories.length,
+		room: getAllCategories().filter((cat) => cat.type === 'room').length,
+		service: getAllCategories().filter((cat) => cat.type === 'service').length,
+	};
 
-            <div className="flex gap-4 items-center w-full md:w-auto">
-              <div className="relative flex-1 md:w-80">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <Input
-                  placeholder="Search products..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
+	// ====================== HELPER FUNCTIONS ======================
 
-              <select
-                className="px-3 py-2 border rounded-lg text-sm"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="name">Name (A-Z)</option>
-                <option value="rating">Highest Rated</option>
-                <option value="vendor">Vendor (A-Z)</option>
-              </select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+	// Check if category is editable by current vendor
+	const isCategoryEditable = (category) => {
+		// Global categories are not editable by vendors
+		if (!category.vendorId || category.isGlobal || category.type === 'global') {
+			return false;
+		}
+		// Vendor can only edit their own categories
+		return category.vendorId === vendor?._id;
+	};
 
-      {/* Products Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {sortedProducts.length === 0 ? (
-          <div className="col-span-full">
-            <Card>
-              <CardContent className="p-8 text-center">
-                <p className="text-gray-500">
-                  No products found matching your criteria.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        ) : (
-          sortedProducts.map((product) => (
-            <Card
-              key={product.id}
-              className="hover:shadow-lg transition-shadow"
-            >
-              <CardContent className="p-6">
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <h3 className="text-lg font-semibold text-gray-900">
-                        {product.title}
-                      </h3>
-                      <p className="text-sm text-gray-600">
-                        by {product.vendorName}
-                      </p>
-                    </div>
-                    <div className="flex space-x-1">
-                      <Button size="sm" variant="ghost">
-                        <Eye className="w-4 h-4" />
-                      </Button>
-                      <Button size="sm" variant="ghost">
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-red-600"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
+	// Check if category is deletable by current vendor
+	const isCategoryDeletable = (category) => {
+		// Same logic as editable - only vendor-specific categories
+		return isCategoryEditable(category);
+	};
 
-                  <div className="flex items-center space-x-4 text-sm text-gray-600">
-                    <div className="flex items-center space-x-1">
-                      <Palette className="w-4 h-4" />
-                      <span>{product.category}</span>
-                    </div>
-                    <div className="flex items-center space-x-1">
-                      <span>{product.style}</span>
-                    </div>
-                  </div>
+	// Get category ownership display
+	const getCategoryOwnership = (category) => {
+		if (!category.vendorId || category.isGlobal || category.type === 'global') {
+			return {
+				type: 'global',
+				label: 'Global Category',
+				icon: Globe,
+				color: 'text-blue-600',
+				bgColor: 'bg-blue-50',
+			};
+		}
+		return {
+			type: 'vendor',
+			label: 'Your Category',
+			icon: Lock,
+			color: 'text-green-600',
+			bgColor: 'bg-green-50',
+		};
+	};
 
-                  {product.priceRange && (
-                    <div className="flex items-center space-x-1 text-sm text-gray-600">
-                      <DollarSign className="w-4 h-4" />
-                      <span>{product.priceRange}</span>
-                    </div>
-                  )}
+	// ====================== EVENT HANDLERS ======================
 
-                  {product.dimensions && (
-                    <div className="flex items-center space-x-1 text-sm text-gray-600">
-                      <Ruler className="w-4 h-4" />
-                      <span>{product.dimensions}</span>
-                    </div>
-                  )}
+	// Enhanced delete handler with ownership check
+	const handleDeleteCategory = async (categoryId) => {
+		const category = getAllCategories().find(
+			(cat) => (cat._id || cat.id) === categoryId
+		);
 
-                  {product.rating && (
-                    <div className="flex items-center space-x-1">
-                      <Star className="w-4 h-4 text-yellow-500 fill-current" />
-                      <span className="text-sm text-gray-600">
-                        {product.rating}
-                      </span>
-                    </div>
-                  )}
+		if (!category) {
+			addNotification({
+				type: 'error',
+				message: 'Category not found',
+				duration: 3000,
+			});
+			return;
+		}
 
-                  {product.features && product.features.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {product.features.slice(0, 3).map((feature, index) => (
-                        <Badge
-                          key={index}
-                          variant="secondary"
-                          className="text-xs"
-                        >
-                          {feature}
-                        </Badge>
-                      ))}
-                      {product.features.length > 3 && (
-                        <Badge variant="outline" className="text-xs">
-                          +{product.features.length - 3} more
-                        </Badge>
-                      )}
-                    </div>
-                  )}
+		if (!isCategoryDeletable(category)) {
+			addNotification({
+				type: 'error',
+				message: 'You can only delete your own categories',
+				duration: 3000,
+			});
+			return;
+		}
 
-                  <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t">
-                    <span>Product ID: {product.id}</span>
-                    <span>Vendor ID: {product.vendorId}</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
-    </div>
-  );
+		if (
+			!window.confirm(
+				'Are you sure you want to delete this category? This action cannot be undone.'
+			)
+		) {
+			return;
+		}
+
+		try {
+			setDeleting((prev) => ({ ...prev, [categoryId]: true }));
+			await deleteCategory(categoryId);
+
+			addNotification({
+				type: 'success',
+				message: 'Category deleted successfully',
+				duration: 3000,
+			});
+		} catch (error) {
+			console.error('Failed to delete category:', error);
+			addNotification({
+				type: 'error',
+				message:
+					error.message || 'Failed to delete category. Please try again.',
+				duration: 5000,
+			});
+		} finally {
+			setDeleting((prev) => ({ ...prev, [categoryId]: false }));
+		}
+	};
+
+	// Handle edit category with ownership check
+	const handleEditCategory = (category) => {
+		if (!isCategoryEditable(category)) {
+			addNotification({
+				type: 'error',
+				message: 'You can only edit your own categories',
+				duration: 3000,
+			});
+			return;
+		}
+
+		navigate('/vendor/categories/add', {
+			state: {
+				editMode: true,
+				categoryData: category,
+			},
+		});
+	};
+
+	// Handle add category (always creates vendor-specific category)
+	const handleAddCategory = () => {
+		navigate('/vendor/categories/add');
+	};
+
+	// Handle refresh
+	const handleRefresh = async () => {
+		setRefreshing(true);
+		try {
+			await refreshData();
+			addNotification({
+				type: 'success',
+				message: 'Categories refreshed successfully',
+				duration: 3000,
+			});
+		} catch (error) {
+			console.error('Failed to refresh categories:', error);
+			addNotification({
+				type: 'error',
+				message: 'Failed to refresh categories',
+				duration: 5000,
+			});
+		} finally {
+			setRefreshing(false);
+		}
+	};
+
+	// ====================== RENDER CONDITIONS ======================
+
+	// Authentication check
+	if (!isAuthenticated) {
+		return (
+			<div className="space-y-6">
+				<div className="text-center py-8">
+					<AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
+					<h2 className="text-xl font-semibold text-gray-900 mb-2">
+						Authentication Required
+					</h2>
+					<p className="text-gray-600 mb-4">
+						Please log in to view your categories
+					</p>
+					<Button
+						onClick={() => navigate('/login')}
+						className="w-full max-w-xs">
+						Go to Login
+					</Button>
+				</div>
+			</div>
+		);
+	}
+
+	// Loading state
+	if (loading && !dataLoaded) {
+		return (
+			<div className="space-y-6">
+				<div className="text-center py-8">
+					<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+					<p className="mt-4 text-gray-600">Loading categories...</p>
+				</div>
+			</div>
+		);
+	}
+
+	// Error state
+	if (error) {
+		return (
+			<div className="space-y-6">
+				<div className="text-center py-8">
+					<AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
+					<h2 className="text-xl font-semibold text-red-900 mb-2">
+						Error Loading Categories
+					</h2>
+					<p className="text-red-700 mb-4">{error}</p>
+					<div className="flex justify-center gap-3">
+						<Button onClick={clearError} variant="outline">
+							Dismiss
+						</Button>
+						<Button onClick={handleRefresh} disabled={refreshing}>
+							{refreshing ? (
+								<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+							) : (
+								<RefreshCw className="w-4 h-4 mr-2" />
+							)}
+							Retry
+						</Button>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
+	// ====================== MAIN RENDER ======================
+
+	return (
+		<div className="space-y-6">
+			{/* Page Header */}
+			<div className="flex items-center justify-between">
+				<div>
+					<h1 className="text-2xl font-bold text-gray-900">Categories</h1>
+					<p className="text-gray-600 mt-1">
+						Manage global categories and create your own custom categories.
+					</p>
+				</div>
+				<div className="flex space-x-3">
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={handleRefresh}
+						disabled={refreshing}>
+						{refreshing ? (
+							<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+						) : (
+							<RefreshCw className="w-4 h-4 mr-2" />
+						)}
+						Refresh
+					</Button>
+					<Button onClick={handleAddCategory}>
+						<Plus className="w-4 h-4 mr-2" />
+						Create Category
+					</Button>
+				</div>
+			</div>
+
+			{/* Stats Cards */}
+			<div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+				<Card>
+					<CardContent className="p-4">
+						<div className="flex items-center justify-between">
+							<div>
+								<p className="text-sm text-gray-600">Total Categories</p>
+								<p className="text-2xl font-bold">{categoryStats.total}</p>
+							</div>
+							<Palette className="w-8 h-8 text-blue-600" />
+						</div>
+					</CardContent>
+				</Card>
+				<Card>
+					<CardContent className="p-4">
+						<div className="flex items-center justify-between">
+							<div>
+								<p className="text-sm text-gray-600">Global Categories</p>
+								<p className="text-2xl font-bold">{categoryStats.global}</p>
+							</div>
+							<Globe className="w-8 h-8 text-blue-600" />
+						</div>
+					</CardContent>
+				</Card>
+				<Card>
+					<CardContent className="p-4">
+						<div className="flex items-center justify-between">
+							<div>
+								<p className="text-sm text-gray-600">Your Categories</p>
+								<p className="text-2xl font-bold">{categoryStats.vendor}</p>
+							</div>
+							<Lock className="w-8 h-8 text-green-600" />
+						</div>
+					</CardContent>
+				</Card>
+				<Card>
+					<CardContent className="p-4">
+						<div className="flex items-center justify-between">
+							<div>
+								<p className="text-sm text-gray-600">Room Types</p>
+								<p className="text-2xl font-bold">{categoryStats.room}</p>
+							</div>
+							<Users className="w-8 h-8 text-purple-600" />
+						</div>
+					</CardContent>
+				</Card>
+				<Card>
+					<CardContent className="p-4">
+						<div className="flex items-center justify-between">
+							<div>
+								<p className="text-sm text-gray-600">Service Types</p>
+								<p className="text-2xl font-bold">{categoryStats.service}</p>
+							</div>
+							<Package className="w-8 h-8 text-orange-600" />
+						</div>
+					</CardContent>
+				</Card>
+			</div>
+
+			{/* Search and Filters */}
+			<div className="flex items-center justify-between space-x-4">
+				<div className="relative flex-1">
+					<Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+					<Input
+						type="text"
+						placeholder="Search categories..."
+						className="pl-10"
+						value={searchQuery}
+						onChange={(e) => setSearchQuery(e.target.value)}
+					/>
+				</div>
+				<div className="flex items-center space-x-2">
+					<select
+						value={categoryType}
+						onChange={(e) => setCategoryType(e.target.value)}
+						className="px-3 py-2 border rounded-md text-sm">
+						<option value="all">All Categories</option>
+						<option value="global">Global Categories</option>
+						<option value="vendor">Your Categories</option>
+					</select>
+					<select
+						value={sortBy}
+						onChange={(e) => setSortBy(e.target.value)}
+						className="px-3 py-2 border rounded-md text-sm">
+						<option value="newest">Newest First</option>
+						<option value="oldest">Oldest First</option>
+						<option value="name">Name A-Z</option>
+						<option value="type">Type A-Z</option>
+					</select>
+				</div>
+			</div>
+
+			{/* Categories Content */}
+			<Tabs value={selectedTab} onValueChange={setSelectedTab}>
+				<TabsList>
+					<TabsTrigger value="all">All Categories</TabsTrigger>
+					<TabsTrigger value="room">Room Types</TabsTrigger>
+					<TabsTrigger value="service">Service Types</TabsTrigger>
+					<TabsTrigger value="kitchen">Kitchen</TabsTrigger>
+					<TabsTrigger value="living">Living Room</TabsTrigger>
+				</TabsList>
+
+				<TabsContent value={selectedTab} className="space-y-4">
+					{sortedCategories.length === 0 ? (
+						<div className="text-center py-12">
+							<Palette className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+							<h3 className="text-lg font-medium text-gray-900 mb-2">
+								No categories found
+							</h3>
+							<p className="text-gray-500 mb-4">
+								{searchQuery || selectedTab !== 'all'
+									? 'No categories found matching your criteria.'
+									: categoryType === 'vendor'
+									? "You haven't created any custom categories yet."
+									: 'No categories available.'}
+							</p>
+							{categoryType !== 'global' && (
+								<Button className="mt-4" onClick={handleAddCategory}>
+									<Plus className="w-4 h-4 mr-2" />
+									Create Your First Category
+								</Button>
+							)}
+						</div>
+					) : (
+						<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+							{sortedCategories.map((category) => {
+								const ownership = getCategoryOwnership(category);
+								const isEditable = isCategoryEditable(category);
+								const isDeletable = isCategoryDeletable(category);
+
+								return (
+									<Card
+										key={category._id || category.id}
+										className="hover:shadow-md transition-shadow">
+										<CardHeader className="pb-3">
+											<div className="flex items-start justify-between">
+												<div className="flex-1">
+													<div className="flex items-center space-x-2 mb-2">
+														<h3 className="font-semibold text-gray-900">
+															{category.title ||
+																category.name ||
+																'Untitled Category'}
+														</h3>
+														<div
+															className={`p-1 rounded-full ${ownership.bgColor}`}>
+															<ownership.icon
+																className={`w-3 h-3 ${ownership.color}`}
+															/>
+														</div>
+													</div>
+													<p className="text-sm text-gray-500">
+														{ownership.label}
+													</p>
+													<p className="text-xs text-gray-400 mt-1">
+														Created: {formatDate(category.createdAt)}
+													</p>
+												</div>
+												<div className="flex items-center space-x-1">
+													{isDeletable && (
+														<Button
+															variant="ghost"
+															size="sm"
+															onClick={() =>
+																handleDeleteCategory(
+																	category._id || category.id
+																)
+															}
+															disabled={deleting[category._id || category.id]}
+															className="text-red-600 hover:text-red-700">
+															{deleting[category._id || category.id] ? (
+																<RefreshCw className="w-4 h-4 animate-spin" />
+															) : (
+																<Trash2 className="w-4 h-4" />
+															)}
+														</Button>
+													)}
+													{isEditable && (
+														<Button
+															variant="ghost"
+															size="sm"
+															onClick={() => handleEditCategory(category)}>
+															<Edit className="w-4 h-4" />
+														</Button>
+													)}
+													{!isEditable && !isDeletable && (
+														<Button
+															variant="ghost"
+															size="sm"
+															disabled
+															className="text-gray-400">
+															<Eye className="w-4 h-4" />
+														</Button>
+													)}
+												</div>
+											</div>
+										</CardHeader>
+										<CardContent>
+											<p className="text-sm text-gray-600 mb-3">
+												{category.description || 'No description available'}
+											</p>
+											<div className="flex flex-wrap gap-2">
+												{category.type && (
+													<Badge variant="outline" className="text-xs">
+														{category.type}
+													</Badge>
+												)}
+												<Badge
+													variant={
+														ownership.type === 'global'
+															? 'default'
+															: 'secondary'
+													}
+													className="text-xs">
+													{ownership.type === 'global' ? 'Global' : 'Custom'}
+												</Badge>
+												<Badge
+													variant={
+														category.isActive !== false
+															? 'default'
+															: 'secondary'
+													}
+													className="text-xs">
+													{category.isActive !== false ? 'Active' : 'Inactive'}
+												</Badge>
+											</div>
+										</CardContent>
+									</Card>
+								);
+							})}
+						</div>
+					)}
+				</TabsContent>
+			</Tabs>
+		</div>
+	);
 };
 
-export default ListProducts;
+export default ListCategories;

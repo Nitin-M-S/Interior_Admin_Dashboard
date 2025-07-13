@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
+	AlertCircle,
 	ArrowUpRight,
 	Eye,
 	Home,
@@ -21,6 +22,7 @@ import { useNavigate } from 'react-router-dom';
 
 // Redux API imports
 import {
+	useGetAnalyticsDataQuery,
 	useGetMyProductsQuery,
 	useGetMyReviewsQuery,
 	useGetVendorAvailableCategoriesQuery,
@@ -54,6 +56,11 @@ const VendorDashboard = () => {
 		}
 	);
 
+	// ✅ Add analytics API for percentage calculations
+	const { data: analyticsData } = useGetAnalyticsDataQuery('month', {
+		skip: !isAuthenticated,
+	});
+
 	const vendor = vendorData?.data?.vendor;
 	const products = useMemo(
 		() => productsData?.data?.products || [],
@@ -69,7 +76,17 @@ const VendorDashboard = () => {
 			: reviewsData?.data?.reviews || [];
 	}, [reviewsData]);
 
-	// Dynamic stats with backend data
+	// ✅ Dynamic percentage calculation function
+	const calculatePercentageChange = (current, previous) => {
+		if (!previous || previous === 0) {
+			return current > 0 ? `+${current}` : '0';
+		}
+		const change = ((current - previous) / previous) * 100;
+		const sign = change >= 0 ? '+' : '';
+		return `${sign}${Math.round(change)}%`;
+	};
+
+	// ✅ Dynamic stats with calculated percentages
 	const stats = useMemo(() => {
 		const totalProducts = products.length;
 		const totalCategories = categories.length;
@@ -78,11 +95,18 @@ const VendorDashboard = () => {
 			? parseFloat(vendor.rating).toFixed(1)
 			: '0.0';
 
+		// Get previous period data from analytics
+		const analytics = analyticsData?.data;
+		const previousProducts = analytics?.previousPeriod?.products || 0;
+		const previousCategories = analytics?.previousPeriod?.categories || 0;
+		const previousReviews = analytics?.previousPeriod?.reviews || 0;
+		const previousRating = analytics?.previousPeriod?.rating || 0;
+
 		return [
 			{
 				title: 'Total Designs',
 				value: totalProducts.toString(),
-				change: '+12%',
+				change: calculatePercentageChange(totalProducts, previousProducts),
 				icon: Home,
 				color: 'text-blue-600',
 				bgColor: 'bg-blue-50',
@@ -90,7 +114,7 @@ const VendorDashboard = () => {
 			{
 				title: 'Design Categories',
 				value: totalCategories.toString(),
-				change: '+8%',
+				change: calculatePercentageChange(totalCategories, previousCategories),
 				icon: Palette,
 				color: 'text-green-600',
 				bgColor: 'bg-green-50',
@@ -98,7 +122,7 @@ const VendorDashboard = () => {
 			{
 				title: 'Total Reviews',
 				value: totalReviews.toString(),
-				change: '+23%',
+				change: calculatePercentageChange(totalReviews, previousReviews),
 				icon: MessageSquare,
 				color: 'text-purple-600',
 				bgColor: 'bg-purple-50',
@@ -106,15 +130,18 @@ const VendorDashboard = () => {
 			{
 				title: 'Avg. Rating',
 				value: averageRating,
-				change: '+0.2',
+				change: calculatePercentageChange(
+					parseFloat(averageRating),
+					previousRating
+				),
 				icon: Star,
 				color: 'text-yellow-600',
 				bgColor: 'bg-yellow-50',
 			},
 		];
-	}, [products, categories, reviews, vendor]);
+	}, [products, categories, reviews, vendor, analyticsData]);
 
-	// Recent activities from backend data
+	// ✅ Recent activities - NO FALLBACK DATA
 	const recentActivities = useMemo(() => {
 		const activities = [];
 
@@ -142,92 +169,14 @@ const VendorDashboard = () => {
 			});
 		});
 
-		// Fallback activities if no backend data
-		if (activities.length === 0) {
-			activities.push(
-				{
-					id: 1,
-					type: 'Design',
-					title: 'New Modern Kitchen Design added',
-					vendor: vendor?.name || 'De Panache',
-					time: '2 hours ago',
-					status: 'active',
-				},
-				{
-					id: 2,
-					type: 'Review',
-					title: '5-star review for Luxury Bedroom',
-					vendor: 'Urban Spaces',
-					time: '4 hours ago',
-					status: 'pending',
-				},
-				{
-					id: 3,
-					type: 'Vendor',
-					title: 'New interior designer registered',
-					vendor: 'Classic Interiors',
-					time: '1 day ago',
-					status: 'active',
-				},
-				{
-					id: 4,
-					type: 'Category',
-					title: 'Living Room category updated',
-					vendor: 'Admin',
-					time: '2 days ago',
-					status: 'completed',
-				}
-			);
-		}
-
+		// ✅ NO FALLBACK - Return only real activities
 		return activities.slice(0, 4);
 	}, [products, reviews, vendor]);
 
-	// Top products instead of vendors
+	// ✅ Top products - NO FALLBACK DATA
 	const topProducts = useMemo(() => {
 		if (products.length === 0) {
-			return [
-				{
-					id: 1,
-					name: 'Modern Kitchen Design',
-					category: 'Kitchen',
-					views: 245,
-					rating: 4.9,
-					price: '₹12,50,000',
-					image:
-						'https://images.unsplash.com/photo-1556912173-3bb406ef7e77?w=100&h=100&fit=crop&crop=center',
-				},
-				{
-					id: 2,
-					name: 'Luxury Bedroom',
-					category: 'Bedroom',
-					views: 189,
-					rating: 4.8,
-					price: '₹9,85,000',
-					image:
-						'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=100&h=100&fit=crop&crop=center',
-				},
-				{
-					id: 3,
-					name: 'Classic Living Room',
-					category: 'Living Room',
-					views: 156,
-					rating: 4.7,
-					price: '₹8,72,000',
-					image:
-						'https://images.unsplash.com/photo-1567767292278-a4f21aa2d36e?w=100&h=100&fit=crop&crop=center',
-				},
-				{
-					id: 4,
-					name: 'Minimal Bathroom',
-					category: 'Bathroom',
-					views: 134,
-					rating: 4.6,
-					price: '₹7,68,000',
-					image:
-						'https://images.unsplash.com/photo-1620626011761-996317b8d101?w=100&h=100&fit=crop&crop=center',
-				},
-			];
+			return []; // ✅ Return empty array instead of fake data
 		}
 
 		return products
@@ -238,14 +187,12 @@ const VendorDashboard = () => {
 				name: product.name || product.title || `Product ${index + 1}`,
 				category: product.category || 'Design',
 				views: product.views || 0,
-				rating: parseFloat(product.rating || vendor?.rating || 4.5).toFixed(1),
+				rating: parseFloat(product.rating || vendor?.rating || 0).toFixed(1),
 				price: product.price
 					? `₹${product.price.toLocaleString('en-IN')}`
 					: 'Quote',
 				image:
-					product.images?.[0] ||
-					product.image ||
-					'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=100&h=100&fit=crop&crop=center',
+					product.images?.[0] || product.image || '/api/placeholder/100/100',
 			}));
 	}, [products, vendor]);
 
@@ -296,6 +243,32 @@ const VendorDashboard = () => {
 				</div>
 			</div>
 
+			{/* ✅ Show notification if no products */}
+			{products.length === 0 && (
+				<Card className="border-orange-200 bg-orange-50">
+					<CardContent className="p-6">
+						<div className="flex items-center space-x-4">
+							<AlertCircle className="h-8 w-8 text-orange-600" />
+							<div>
+								<h3 className="text-lg font-semibold text-orange-900">
+									No Products Found
+								</h3>
+								<p className="text-orange-700 mt-1">
+									You haven't added any products yet. Start by adding your first
+									design to showcase your work.
+								</p>
+								<Button
+									className="mt-3"
+									onClick={() => handleQuickAction('add-design')}>
+									<Plus className="w-4 h-4 mr-2" />
+									Add Your First Product
+								</Button>
+							</div>
+						</div>
+					</CardContent>
+				</Card>
+			)}
+
 			{/* Stats Cards */}
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
 				{stats.map((stat, index) => (
@@ -309,10 +282,13 @@ const VendorDashboard = () => {
 									<p className="text-2xl font-bold text-gray-900 mt-1">
 										{stat.value}
 									</p>
-									<p className="text-sm text-green-600 mt-1 flex items-center">
-										<TrendingUp className="w-3 h-3 mr-1" />
-										{stat.change} from last month
-									</p>
+									{/* ✅ Only show percentage if it's meaningful */}
+									{stat.change !== '0' && stat.change !== '+0' && (
+										<p className="text-sm text-green-600 mt-1 flex items-center">
+											<TrendingUp className="w-3 h-3 mr-1" />
+											{stat.change} from last month
+										</p>
+									)}
 								</div>
 								<div className={`p-3 rounded-full ${stat.bgColor}`}>
 									<stat.icon className={`w-6 h-6 ${stat.color}`} />
@@ -330,45 +306,67 @@ const VendorDashboard = () => {
 					<CardHeader>
 						<CardTitle className="flex items-center justify-between">
 							<span>Recent Activities</span>
-							<Button variant="ghost" size="sm">
-								View All
-								<ArrowUpRight className="w-4 h-4 ml-1" />
-							</Button>
+							{recentActivities.length > 0 && (
+								<Button variant="ghost" size="sm">
+									View All
+									<ArrowUpRight className="w-4 h-4 ml-1" />
+								</Button>
+							)}
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<div className="space-y-4">
-							{recentActivities.map((activity) => (
-								<div
-									key={activity.id}
-									className="flex items-center justify-between p-4 border rounded-lg">
-									<div className="flex items-center space-x-4">
-										<div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-										<div>
-											<p className="font-medium text-gray-900">
-												{activity.title}
-											</p>
-											<p className="text-sm text-gray-600">{activity.vendor}</p>
+						{/* ✅ Show message if no activities */}
+						{recentActivities.length === 0 ? (
+							<div className="text-center py-12">
+								<Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+								<h3 className="text-lg font-medium text-gray-900 mb-2">
+									No Recent Activities
+								</h3>
+								<p className="text-gray-500 mb-4">
+									Start adding products and engaging with customers to see
+									activities here.
+								</p>
+								<Button onClick={() => handleQuickAction('add-design')}>
+									<Plus className="w-4 h-4 mr-2" />
+									Add Your First Product
+								</Button>
+							</div>
+						) : (
+							<div className="space-y-4">
+								{recentActivities.map((activity) => (
+									<div
+										key={activity.id}
+										className="flex items-center justify-between p-4 border rounded-lg">
+										<div className="flex items-center space-x-4">
+											<div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+											<div>
+												<p className="font-medium text-gray-900">
+													{activity.title}
+												</p>
+												<p className="text-sm text-gray-600">
+													{activity.vendor}
+												</p>
+											</div>
+										</div>
+										<div className="flex items-center space-x-3">
+											<Badge
+												variant={
+													activity.status === 'active'
+														? 'default'
+														: activity.status === 'pending'
+														? 'secondary'
+														: 'outline'
+												}>
+												{activity.status}
+											</Badge>
+											<span className="text-sm text-gray-500">
+												{activity.time}
+											</span>
 										</div>
 									</div>
-									<div className="flex items-center space-x-3">
-										<Badge
-											variant={
-												activity.status === 'active'
-													? 'default'
-													: activity.status === 'pending'
-													? 'secondary'
-													: 'outline'
-											}>
-											{activity.status}
-										</Badge>
-										<span className="text-sm text-gray-500">
-											{activity.time}
-										</span>
-									</div>
-								</div>
-							))}
-						</div>
+								))}
+							</div>
+						)}
 					</CardContent>
 				</Card>
 
@@ -378,50 +376,71 @@ const VendorDashboard = () => {
 						<CardTitle>Top Products</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<div className="space-y-4">
-							{topProducts.map((product, index) => (
-								<div
-									key={product.id}
-									className="flex items-center justify-between">
-									<div className="flex items-center space-x-3">
-										<div className="relative">
-											<div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center absolute -top-1 -left-1 z-10">
-												<span className="text-xs font-medium text-blue-600">
-													{index + 1}
+						{/* ✅ Show message if no products */}
+						{topProducts.length === 0 ? (
+							<div className="text-center py-8">
+								<Star className="h-8 w-8 text-gray-400 mx-auto mb-3" />
+								<h4 className="font-medium text-gray-900 mb-2">
+									No Products Yet
+								</h4>
+								<p className="text-sm text-gray-500 mb-4">
+									Add products to see your top performers here.
+								</p>
+								<Button
+									size="sm"
+									onClick={() => handleQuickAction('add-design')}>
+									<Plus className="w-4 h-4 mr-2" />
+									Add Product
+								</Button>
+							</div>
+						) : (
+							<div className="space-y-4">
+								{topProducts.map((product, index) => (
+									<div
+										key={product.id}
+										className="flex items-center justify-between">
+										<div className="flex items-center space-x-3">
+											<div className="relative">
+												<div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center absolute -top-1 -left-1 z-10">
+													<span className="text-xs font-medium text-blue-600">
+														{index + 1}
+													</span>
+												</div>
+												<Avatar className="w-10 h-10">
+													<img
+														src={product.image}
+														alt={product.name}
+														className="w-full h-full object-cover rounded-full"
+													/>
+												</Avatar>
+											</div>
+											<div>
+												<p className="font-medium text-gray-900">
+													{product.name}
+												</p>
+												<p className="text-xs text-gray-500">
+													{product.category}
+												</p>
+												<p className="text-sm text-gray-600">
+													{product.views} views
+												</p>
+											</div>
+										</div>
+										<div className="text-right">
+											<p className="font-medium text-gray-900">
+												{product.price}
+											</p>
+											<div className="flex items-center space-x-1">
+												<Star className="w-3 h-3 text-yellow-500 fill-current" />
+												<span className="text-sm text-gray-600">
+													{product.rating}
 												</span>
 											</div>
-											<Avatar className="w-10 h-10">
-												<img
-													src={product.image}
-													alt={product.name}
-													className="w-full h-full object-cover rounded-full"
-												/>
-											</Avatar>
-										</div>
-										<div>
-											<p className="font-medium text-gray-900">
-												{product.name}
-											</p>
-											<p className="text-xs text-gray-500">
-												{product.category}
-											</p>
-											<p className="text-sm text-gray-600">
-												{product.views} views
-											</p>
 										</div>
 									</div>
-									<div className="text-right">
-										<p className="font-medium text-gray-900">{product.price}</p>
-										<div className="flex items-center space-x-1">
-											<Star className="w-3 h-3 text-yellow-500 fill-current" />
-											<span className="text-sm text-gray-600">
-												{product.rating}
-											</span>
-										</div>
-									</div>
-								</div>
-							))}
-						</div>
+								))}
+							</div>
+						)}
 					</CardContent>
 				</Card>
 			</div>

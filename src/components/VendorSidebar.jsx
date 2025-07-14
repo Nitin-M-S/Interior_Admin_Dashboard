@@ -23,8 +23,9 @@ import {
 	useGetMyProductsQuery,
 	useGetMyReviewsQuery,
 	useGetUnreadCountQuery,
-	useGetVendorAvailableCategoriesQuery,
+	useGetVendorAvailableCategoriesQuery, // ✅ Added missing import
 	useGetVendorProfileQuery,
+	useGetVendorSelectedCategoriesQuery,
 	useLogoutMutation,
 } from '../store/api';
 
@@ -56,6 +57,12 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 		{ skip: !isAuthenticated }
 	);
 
+	// ✅ Added hook for selected platform categories
+	const { data: selectedCategoriesData } = useGetVendorSelectedCategoriesQuery(
+		undefined,
+		{ skip: !isAuthenticated }
+	);
+
 	const { data: reviewsData } = useGetMyReviewsQuery(
 		{ limit: 1000 },
 		{ skip: !isAuthenticated }
@@ -66,15 +73,31 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 	// Extract vendor data
 	const vendor = vendorData?.data?.vendor;
 
+	// ✅ Calculate registered categories count (selected platform + custom vendor)
+	const registeredCategoriesCount = useMemo(() => {
+		// Get selected platform categories count
+		const selectedCategories =
+			selectedCategoriesData?.data || vendor?.categories || [];
+		const selectedPlatformCount = selectedCategories.length || 0;
+
+		// Get custom vendor categories count
+		const available = categoriesData?.data || [];
+		const vendorCategories = available.filter((cat) => cat.source === 'vendor');
+		const customVendorCount = vendorCategories.length || 0;
+
+		// Return total registered categories
+		return selectedPlatformCount + customVendorCount;
+	}, [categoriesData, selectedCategoriesData, vendor]);
+
 	// Calculate stats for badges
 	const stats = useMemo(() => {
 		return {
 			totalProducts: productsData?.data?.products?.length || 0,
-			totalCategories: categoriesData?.data?.length || 0,
+			totalCategories: registeredCategoriesCount, // ✅ Fixed: Now shows only registered categories
 			totalReviews: reviewsData?.data?.length || 0,
 			unreadMessages: unreadCountData?.data?.count || 0,
 		};
-	}, [productsData, categoriesData, reviewsData, unreadCountData]);
+	}, [productsData, registeredCategoriesCount, reviewsData, unreadCountData]);
 
 	const navItems = [
 		{

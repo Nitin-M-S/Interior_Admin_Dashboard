@@ -9,7 +9,7 @@ import {
 	signInWithPopup,
 	signOut,
 } from 'firebase/auth';
-
+import ProductDetail from './pages/ProductDetail';
 const firebaseConfig = {
 	apiKey: 'AIzaSyCwtyXKdHiKUqx8MWQkTsO4Y3pDIRQyWco',
 	authDomain: 'interiordesign-ee9cf.firebaseapp.com',
@@ -144,21 +144,25 @@ export const getCloudinaryUrl = (publicId, options = {}) => {
 	return `${CLOUDINARY_BASE_URL}/${CLOUDINARY_CLOUD_NAME}/image/upload/${customTransforms}/${publicId}`;
 };
 
-// Process products to include proper image URLs
+// ✅ FIXED: Don't override backend-processed URLs
 const processProductsWithImages = (products) => {
 	if (!Array.isArray(products)) return [];
-
 	return products.map((product) => ({
 		...product,
-		imageUrl: getCloudinaryUrl(product.thumbnailImage, {
-			transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-		}),
+		// Use backend-processed imageUrl if available, otherwise generate
+		imageUrl:
+			product.imageUrl ||
+			getCloudinaryUrl(product.thumbnailImage, {
+				transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+			}),
 		galleryUrls:
+			product.galleryUrls ||
 			product.galleryImages?.map((img) =>
 				getCloudinaryUrl(img, {
 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
 				})
-			) || [],
+			) ||
+			[],
 		originalThumbnail: product.thumbnailImage,
 		originalGallery: product.galleryImages,
 	}));

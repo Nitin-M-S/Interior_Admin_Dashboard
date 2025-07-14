@@ -99,7 +99,7 @@ const VendorLayout = ({ children }) => {
 
 	const handleProfileSettings = () => {
 		setShowProfileMenu(false);
-		navigate('/vendor/profile');
+		navigate('/vendor/vendor-detail');
 	};
 
 	return (

@@ -374,7 +374,7 @@ const VendorDashboard = () => {
 			return [];
 		}
 
-		return products
+		return [...products] // Create a shallow copy first
 			.sort((a, b) => (b.views || 0) - (a.views || 0))
 			.slice(0, 4)
 			.map((product, index) => ({

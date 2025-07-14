@@ -124,20 +124,25 @@ const baseQueryWithRetry = async (args, api, extraOptions) => {
 	}
 };
 
-// Process images for products/vendors
+// In your baseApi.js file
 export const processProductsWithImages = (products) => {
 	if (!Array.isArray(products)) return [];
 	return products.map((product) => ({
 		...product,
-		imageUrl: getCloudinaryUrl(product.thumbnailImage, {
-			transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-		}),
+
+		imageUrl:
+			product.imageUrl ||
+			getCloudinaryUrl(product.thumbnailImage, {
+				transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+			}),
 		galleryUrls:
-			product.galleryImages?.map((img) =>
-				getCloudinaryUrl(img, {
+			product.galleryUrls ||
+			product.galleryImages?.map((publicId) =>
+				getCloudinaryUrl(publicId, {
 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
 				})
-			) || [],
+			) ||
+			[],
 		originalThumbnail: product.thumbnailImage,
 		originalGallery: product.galleryImages,
 	}));
@@ -187,6 +192,7 @@ export const baseApi = createApi({
 		'Review',
 		'ReviewStats',
 	],
+
 	endpoints: (builder) => ({
 		// ============= AUTH ENDPOINTS =============
 		registerWithEmail: builder.mutation({
@@ -453,14 +459,35 @@ export const baseApi = createApi({
 			providesTags: ['VendorProfile'],
 		}),
 
+		// baseApi.js - updateVendorProfile mutation
 		updateVendorProfile: builder.mutation({
 			query: ({ profileData, images = {} }) => {
 				const formData = new FormData();
+
+				// ✅ FIXED: Handle nested objects properly
 				Object.entries(profileData).forEach(([key, value]) => {
 					if (value !== null && value !== undefined) {
-						formData.append(key, value);
+						if (key === 'location' && typeof value === 'object') {
+							// Handle location object specially
+							Object.entries(value).forEach(([subKey, subValue]) => {
+								if (
+									subValue !== null &&
+									subValue !== undefined &&
+									subValue !== ''
+								) {
+									formData.append(`location.${subKey}`, subValue);
+								}
+							});
+						} else if (Array.isArray(value)) {
+							// Handle arrays as comma-separated strings
+							formData.append(key, value.join(', '));
+						} else {
+							formData.append(key, value);
+						}
 					}
 				});
+
+				// Handle image files
 				if (images.profileImage)
 					formData.append('profileImage', images.profileImage);
 				if (images.coverImage) formData.append('coverImage', images.coverImage);
@@ -469,6 +496,7 @@ export const baseApi = createApi({
 						formData.append('portfolio', img);
 					});
 				}
+
 				return {
 					url: '/vendors/profile',
 					method: 'PUT',
@@ -557,7 +585,19 @@ export const baseApi = createApi({
 
 		getVendorAvailableCategories: builder.query({
 			query: () => '/categories/vendor/available',
-			providesTags: ['VendorCategory'],
+			// ✅ FIX: Provide specific category tags
+			providesTags: (result) => {
+				if (result?.data) {
+					return [
+						'VendorCategory',
+						...result.data.map((category) => ({
+							type: 'Category',
+							id: category._id || category.id,
+						})),
+					];
+				}
+				return ['VendorCategory'];
+			},
 		}),
 
 		getVendorSelectedCategories: builder.query({
@@ -600,7 +640,6 @@ export const baseApi = createApi({
 			},
 			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
 		}),
-
 		updateVendorCategory: builder.mutation({
 			query: ({ categoryId, categoryData, image }) => {
 				const formData = new FormData();
@@ -620,7 +659,13 @@ export const baseApi = createApi({
 					body: formData,
 				};
 			},
-			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
+
+			invalidatesTags: (result, error, { categoryId }) => [
+				{ type: 'Category', id: categoryId },
+				'VendorCategory',
+				'MyProduct',
+				'Product',
+			],
 		}),
 
 		deleteVendorCategory: builder.mutation({
@@ -628,7 +673,12 @@ export const baseApi = createApi({
 				url: `/categories/vendor/${categoryId}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
+			invalidatesTags: (result, error, categoryId) => [
+				{ type: 'Category', id: categoryId },
+				'VendorCategory',
+				'MyProduct',
+				'Product',
+			],
 		}),
 
 		getParentCategories: builder.query({
@@ -682,6 +732,7 @@ export const baseApi = createApi({
 				return `/products/vendor/my-products?${queryParams.toString()}`;
 			},
 			transformResponse: (response) => {
+				console.log('🔍 Raw API Response:', response);
 				if (response.data?.products) {
 					response.data.products = processProductsWithImages(
 						response.data.products
@@ -689,7 +740,19 @@ export const baseApi = createApi({
 				}
 				return response;
 			},
-			providesTags: ['MyProduct'],
+			providesTags: (result) => {
+				if (result?.data?.products) {
+					return [
+						'MyProduct',
+						'Product', // ✅ Add general Product tag
+						...result.data.products.map((product) => ({
+							type: 'Product',
+							id: product._id || product.id,
+						})),
+					];
+				}
+				return ['MyProduct', 'Product'];
+			},
 		}),
 
 		getMyTopProducts: builder.query({
@@ -743,62 +806,119 @@ export const baseApi = createApi({
 			providesTags: (result, error, id) => [{ type: 'Product', id }],
 		}),
 
+		// ✅ FIXED: Remove invalid formData option
 		createProduct: builder.mutation({
 			query: ({ productData, images = {} }) => {
 				const formData = new FormData();
 				Object.entries(productData).forEach(([key, value]) => {
 					if (value !== null && value !== undefined) {
-						formData.append(key, value);
+						if (key === 'priceRange' && typeof value === 'object') {
+							formData.append('priceRange.min', value.min);
+							formData.append('priceRange.max', value.max);
+							if (value.currency) {
+								formData.append('priceRange.currency', value.currency);
+							}
+						} else if (Array.isArray(value)) {
+							value.forEach((item, index) => {
+								formData.append(`${key}[${index}]`, item);
+							});
+						} else {
+							formData.append(key, value.toString());
+						}
 					}
 				});
-				if (images.thumbnail) formData.append('thumbnail', images.thumbnail);
-				if (images.gallery?.length > 0) {
+
+				if (images.thumbnail) {
+					formData.append('thumbnail', images.thumbnail);
+				}
+				if (images.gallery && images.gallery.length > 0) {
 					Array.from(images.gallery).forEach((img) => {
 						formData.append('gallery', img);
 					});
 				}
+
 				return {
 					url: '/products',
 					method: 'POST',
 					body: formData,
+					// ✅ REMOVED: formData: true (invalid option)
 				};
 			},
-			invalidatesTags: ['MyProduct', 'Product'],
+			// ✅ ENHANCED: Invalidate more comprehensive tags
+			invalidatesTags: [
+				'Product',
+				'MyProduct',
+				'TopProduct',
+				'VendorDashboard', // Dashboard shows product counts
+				'VendorAnalytics', // Analytics include product data
+			],
 		}),
 
+		// ✅ FIXED: Remove invalid formData option
 		updateProduct: builder.mutation({
-			query: ({ productId, productData, images = {} }) => {
+			query: ({ id, productData, images = {} }) => {
 				const formData = new FormData();
 				Object.entries(productData).forEach(([key, value]) => {
 					if (value !== null && value !== undefined) {
-						formData.append(key, value);
+						if (key === 'priceRange' && typeof value === 'object') {
+							formData.append('priceRange.min', value.min);
+							formData.append('priceRange.max', value.max);
+							if (value.currency) {
+								formData.append('priceRange.currency', value.currency);
+							}
+						} else if (Array.isArray(value)) {
+							value.forEach((item, index) => {
+								formData.append(`${key}[${index}]`, item);
+							});
+						} else {
+							formData.append(key, value.toString());
+						}
 					}
 				});
-				if (images.thumbnail) formData.append('thumbnail', images.thumbnail);
-				if (images.gallery?.length > 0) {
+
+				if (images.thumbnail) {
+					formData.append('thumbnail', images.thumbnail);
+				}
+				if (images.gallery && images.gallery.length > 0) {
 					Array.from(images.gallery).forEach((img) => {
 						formData.append('gallery', img);
 					});
 				}
-				if (images.removeImages?.length > 0) {
-					formData.append('removeImages', JSON.stringify(images.removeImages));
-				}
+
 				return {
-					url: `/products/${productId}`,
+					url: `/products/${id}`,
 					method: 'PUT',
 					body: formData,
+					// ✅ REMOVED: formData: true (invalid option)
 				};
 			},
-			invalidatesTags: ['MyProduct', 'Product'],
+			// ✅ ENHANCED: More comprehensive cache invalidation
+			invalidatesTags: (result, error, { id }) => [
+				{ type: 'Product', id },
+				'Product', // ✅ Add general Product tag
+				'MyProduct',
+				'TopProduct',
+				'VendorDashboard',
+				'VendorAnalytics',
+				'VendorCategory', // ✅ Products contain category info
+			],
 		}),
 
 		toggleProductStatus: builder.mutation({
-			query: ({ productId, isActive }) => ({
-				url: `/products/${productId}/toggle-status`,
+			query: ({ id, isActive }) => ({
+				url: `/products/${id}/status`,
 				method: 'PATCH',
 				body: { isActive },
 			}),
-			invalidatesTags: ['MyProduct', 'Product'],
+			// ✅ ENHANCED: More comprehensive cache invalidation
+			invalidatesTags: (result, error, { id }) => [
+				{ type: 'Product', id },
+				'Product', // ✅ Add general Product tag
+				'MyProduct',
+				'TopProduct',
+				'VendorDashboard', // Status changes affect dashboard stats
+				'VendorAnalytics',
+			],
 		}),
 
 		deleteProduct: builder.mutation({
@@ -806,13 +926,25 @@ export const baseApi = createApi({
 				url: `/products/${productId}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['MyProduct', 'Product'],
+			// ✅ ENHANCED: More comprehensive cache invalidation
+			invalidatesTags: (result, error, productId) => [
+				{ type: 'Product', id: productId },
+				'Product', // ✅ Add general Product tag
+				'MyProduct',
+				'TopProduct',
+				'VendorDashboard', // Deletion affects counts
+				'VendorAnalytics',
+				'VendorCategory', // May affect category product counts
+			],
 		}),
 
 		getProductAnalytics: builder.query({
 			query: ({ productId, period = 'month' }) =>
 				`/products/${productId}/analytics?period=${period}`,
-			providesTags: ['ProductAnalytics'],
+			providesTags: (result, error, { productId }) => [
+				'ProductAnalytics',
+				{ type: 'Product', id: productId },
+			],
 		}),
 
 		bulkUpdateProducts: builder.mutation({
@@ -821,7 +953,15 @@ export const baseApi = createApi({
 				method: 'PUT',
 				body: { productIds, updateData },
 			}),
-			invalidatesTags: ['MyProduct', 'Product'],
+			// ✅ ENHANCED: More comprehensive cache invalidation
+			invalidatesTags: (result, error, { productIds }) => [
+				'Product', // ✅ Add general Product tag
+				'MyProduct',
+				'TopProduct',
+				'VendorDashboard',
+				'VendorAnalytics',
+				...productIds.map((id) => ({ type: 'Product', id })),
+			],
 		}),
 
 		getVendorDashboardStats: builder.query({

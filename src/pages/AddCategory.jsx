@@ -35,17 +35,17 @@ import {
 	Trash2,
 	Upload,
 	User,
+	X,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { useGetVendorDashboardQuery } from '../store/api';
-// ✅ Import RTK Query hooks instead of context
 import {
 	useCreateVendorCategoryMutation,
 	useDeleteVendorCategoryMutation,
 	useGetAllCategoriesQuery,
 	useGetVendorAvailableCategoriesQuery,
+	useGetVendorDashboardQuery,
 	useGetVendorProfileQuery,
 	useGetVendorSelectedCategoriesQuery,
 	useUpdateVendorCategoryMutation,
@@ -57,7 +57,7 @@ const AddCategory = () => {
 	const fileInputRef = useRef(null);
 	const { isAuthenticated } = useSelector((state) => state.auth);
 
-	// ✅ RTK Query hooks for data fetching
+	// RTK Query hooks for data fetching
 	const { data: vendorData, isLoading: vendorLoading } =
 		useGetVendorProfileQuery(undefined, {
 			skip: !isAuthenticated,
@@ -83,7 +83,7 @@ const AddCategory = () => {
 		skip: !isAuthenticated,
 	});
 
-	// ✅ RTK Query mutations
+	// RTK Query mutations
 	const [updateSelectedCategories, { isLoading: updatingSelection }] =
 		useUpdateVendorSelectedCategoriesMutation();
 	const [createVendorCategory, { isLoading: creatingCategory }] =
@@ -93,7 +93,7 @@ const AddCategory = () => {
 	const [deleteVendorCategory, { isLoading: deletingCategory }] =
 		useDeleteVendorCategoryMutation();
 
-	// ✅ Process data from API responses
+	// Process data from API responses
 	const vendor = useMemo(() => vendorData?.data?.vendor, [vendorData]);
 
 	const { platformCategories, vendorCategories } = useMemo(() => {
@@ -116,7 +116,7 @@ const AddCategory = () => {
 	const [imagePreview, setImagePreview] = useState(null);
 	const [notification, setNotification] = useState(null);
 
-	// ✅ Platform category selection state
+	// Platform category selection state
 	const [isSelectionDialogOpen, setIsSelectionDialogOpen] = useState(false);
 	const [tempSelectedCategories, setTempSelectedCategories] = useState([]);
 
@@ -134,47 +134,20 @@ const AddCategory = () => {
 		},
 	});
 
-	// In AddCategory.jsx - add this useEffect for debugging
-	useEffect(() => {
-		console.log(
-			'🔍 DEBUG - Available Categories Raw Data:',
-			availableCategoriesData
-		);
-		console.log('🔍 DEBUG - Filtered Platform Categories:', platformCategories);
-		console.log('🔍 DEBUG - Filtered Vendor Categories:', vendorCategories);
-
-		if (availableCategoriesData?.data) {
-			console.log('🔍 DEBUG - All categories with source field:');
-			availableCategoriesData.data.forEach((cat, index) => {
-				console.log(
-					`  ${index + 1}. ${cat.title} - source: ${
-						cat.source
-					} - categoryType: ${cat.categoryType}`
-				);
-			});
-		}
-	}, [availableCategoriesData, platformCategories, vendorCategories]);
-
-	// ✅ Initialize temp selected categories
+	// Initialize temp selected categories
 	useEffect(() => {
 		if (selectedCategories && selectedCategories.length > 0) {
 			setTempSelectedCategories([...selectedCategories]);
 		}
 	}, [selectedCategories]);
 
-	// ✅ Notification helper
+	// Notification helper
 	const addNotification = (notif) => {
 		setNotification(notif);
 		setTimeout(() => setNotification(null), notif.duration || 3000);
 	};
 
-	// ✅ Format date helper
-	const formatDate = (dateString) => {
-		if (!dateString) return 'N/A';
-		return new Date(dateString).toLocaleDateString();
-	};
-
-	// ✅ Handle platform category selection
+	// Handle platform category selection
 	const handlePlatformCategoryToggle = (categoryTitle) => {
 		setTempSelectedCategories((prev) => {
 			if (prev.includes(categoryTitle)) {
@@ -184,10 +157,12 @@ const AddCategory = () => {
 			}
 		});
 	};
+
 	const { refetch: refetchDashboard } = useGetVendorDashboardQuery(undefined, {
 		skip: !isAuthenticated,
 	});
-	// ✅ Save platform category selection
+
+	// Save platform category selection
 	const handleSaveCategorySelection = async () => {
 		try {
 			await updateSelectedCategories({
@@ -204,7 +179,7 @@ const AddCategory = () => {
 
 			await Promise.all([
 				refetchSelected(),
-				refetchDashboard(), // Force dashboard refresh
+				refetchDashboard(),
 				refetchCategories(),
 			]);
 		} catch (error) {
@@ -293,8 +268,7 @@ const AddCategory = () => {
 		return true;
 	};
 
-	// ✅ Enhanced form submission
-	// In AddCategory.jsx - update the handleSubmitCategory function
+	// Form submission
 	const handleSubmitCategory = async () => {
 		if (!validateForm()) return;
 
@@ -332,11 +306,11 @@ const AddCategory = () => {
 			resetForm();
 			setIsDialogOpen(false);
 
-			// ✅ ENHANCED: Force multiple cache refreshes
+			// Force multiple cache refreshes
 			await Promise.all([
-				refetchCategories(), // Force refresh available categories
-				refetchSelected(), // Force refresh selected categories
-				refetchDashboard(), // Force refresh dashboard data
+				refetchCategories(),
+				refetchSelected(),
+				refetchDashboard(),
 			]);
 		} catch (error) {
 			console.error('Failed to save category:', error);
@@ -363,15 +337,14 @@ const AddCategory = () => {
 			},
 		});
 
-		// Set image preview if category has an image
-		if (category.imageUrl) {
-			setImagePreview(category.imageUrl);
+		// Use processedImageUrl with fallback
+		if (category.processedImageUrl || category.imageUrl) {
+			setImagePreview(category.processedImageUrl || category.imageUrl);
 		}
-
 		setIsDialogOpen(true);
 	};
 
-	// ✅ Enhanced delete
+	// Delete category
 	const handleDeleteCategory = async (categoryId) => {
 		if (
 			!window.confirm(
@@ -383,13 +356,11 @@ const AddCategory = () => {
 
 		try {
 			await deleteVendorCategory(categoryId).unwrap();
-
 			addNotification({
 				type: 'success',
 				message: 'Category deleted successfully!',
 				duration: 3000,
 			});
-
 			refetchCategories();
 		} catch (error) {
 			console.error('Failed to delete category:', error);
@@ -438,7 +409,7 @@ const AddCategory = () => {
 		}
 	};
 
-	// ✅ Enhanced refresh
+	// Enhanced refresh
 	const handleRefreshData = async () => {
 		try {
 			await Promise.all([refetchCategories(), refetchSelected()]);
@@ -472,385 +443,199 @@ const AddCategory = () => {
 	// Authentication check
 	if (!isAuthenticated) {
 		return (
-			<div className="flex items-center justify-center min-h-screen">
+			<div className="flex h-screen items-center justify-center">
 				<Card className="w-96">
-					<CardContent className="p-8 text-center">
-						<AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
-						<h2 className="text-xl font-semibold text-gray-900 mb-2">
-							Authentication Required
-						</h2>
-						<p className="text-gray-600 mb-4">
-							Please log in to manage your categories
-						</p>
-						<Button onClick={() => navigate('/login')} className="w-full">
-							Go to Login
-						</Button>
+					<CardContent className="pt-6">
+						<div className="text-center">
+							<AlertCircle className="mx-auto h-12 w-12 text-yellow-500" />
+							<h3 className="mt-2 text-sm font-semibold text-gray-900">
+								Please log in to manage your categories
+							</h3>
+						</div>
 					</CardContent>
 				</Card>
 			</div>
 		);
 	}
 
-	// Loading state
 	if (vendorLoading || categoriesLoading || selectedLoading) {
 		return (
-			<div className="space-y-6">
-				<div className="text-center py-12">
-					<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-					<p className="mt-4 text-gray-600">Loading your categories...</p>
+			<div className="flex h-screen items-center justify-center">
+				<div className="text-center">
+					<RefreshCw className="mx-auto h-8 w-8 animate-spin text-blue-500" />
+					<p className="mt-2 text-sm text-gray-600">
+						Loading your categories...
+					</p>
 				</div>
 			</div>
 		);
 	}
 
-	const isLoading = creatingCategory || updatingCategory || deletingCategory;
-
 	return (
-		<div className="space-y-6">
-			{/* ✅ Notification Display */}
+		<div className="container mx-auto p-6 space-y-6">
+			{/* Notification */}
 			{notification && (
 				<div
-					className={`p-4 rounded-md ${
+					className={`fixed top-4 right-4 z-50 rounded-md p-4 ${
 						notification.type === 'success'
 							? 'bg-green-50 text-green-800 border border-green-200'
 							: 'bg-red-50 text-red-800 border border-red-200'
 					}`}>
-					<p className="text-sm font-medium">{notification.message}</p>
-				</div>
-			)}
-
-			{/* Page Header */}
-			<div className="flex items-center justify-between">
-				<div>
-					<h1 className="text-3xl font-bold text-gray-900">
-						Manage Categories
-					</h1>
-					<p className="text-gray-600 mt-1">
-						Select platform categories and create your own custom categories.
-					</p>
-				</div>
-				<div className="flex space-x-3">
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={handleRefreshData}
-						disabled={isLoading}>
-						<RefreshCw className="w-4 h-4 mr-2" />
-						Refresh
-					</Button>
-					<Button
-						variant="outline"
-						onClick={() => setIsSelectionDialogOpen(true)}
-						disabled={isLoading}>
-						<Settings className="w-4 h-4 mr-2" />
-						Select Categories
-					</Button>
-					<Button onClick={() => setIsDialogOpen(true)} disabled={isLoading}>
-						<Plus className="w-4 h-4 mr-2" />
-						Add Custom Category
-					</Button>
-				</div>
-			</div>
-
-			{/* ✅ Enhanced Vendor Info with Category Stats */}
-			{vendor && (
-				<Card className="border-blue-200 bg-blue-50">
-					<CardContent className="p-6">
-						<div className="flex items-center justify-between">
-							<div className="flex items-center space-x-4">
-								<Avatar className="h-12 w-12">
-									{vendor.profileImageUrl || vendor.images?.profileImage ? (
-										<img
-											src={
-												vendor.profileImageUrl || vendor.images?.profileImage
-											}
-											alt={vendor.name}
-											className="w-full h-full object-cover rounded-full"
-											onError={(e) => {
-												e.target.src = '/placeholder-avatar.jpg';
-											}}
-										/>
-									) : (
-										<div className="w-full h-full bg-blue-100 rounded-full flex items-center justify-center">
-											<Package className="w-6 h-6 text-blue-600" />
-										</div>
-									)}
-								</Avatar>
-								<div>
-									<h3 className="font-semibold text-gray-900">
-										{vendor.name || 'Your Business'}
-									</h3>
-									<p className="text-sm text-gray-600">
-										{selectedCategories?.length || 0} selected platform •{' '}
-										{vendorCategories?.length || 0} custom •{' '}
-										{vendor.professionType || 'Interior Designer'}
-									</p>
-								</div>
-							</div>
-							<div className="text-right">
-								<p className="text-sm font-medium text-blue-800">
-									Total Categories:{' '}
-									{(selectedCategories?.length || 0) +
-										(vendorCategories?.length || 0)}
-								</p>
-								<p className="text-sm text-gray-600">
-									{vendor.location?.city && vendor.location?.state
-										? `${vendor.location.city}, ${vendor.location.state}`
-										: 'Location not set'}
-								</p>
-							</div>
-						</div>
-					</CardContent>
-				</Card>
-			)}
-
-			{/* ✅ Platform Categories Selection Overview */}
-			<Card className="border-green-200 bg-green-50">
-				<CardHeader>
-					<CardTitle className="flex items-center justify-between text-green-800">
-						<span className="flex items-center">
-							<Globe className="w-5 h-5 mr-2" />
-							Platform Categories ({platformCategories?.length || 0} available)
-						</span>
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => setIsSelectionDialogOpen(true)}
-							className="text-green-700 border-green-300 hover:bg-green-100"
-							disabled={isLoading}>
-							<Settings className="w-4 h-4 mr-2" />
-							Manage Selection
-						</Button>
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-						<div>
-							<p className="text-sm text-green-700 mb-3">
-								<strong>
-									Selected Platform Categories (
-									{selectedCategories?.length || 0}):
-								</strong>
-							</p>
-							{selectedCategories && selectedCategories.length > 0 ? (
-								<div className="flex flex-wrap gap-2">
-									{selectedCategories.slice(0, 6).map((categoryTitle) => (
-										<Badge
-											key={categoryTitle}
-											variant="default"
-											className="bg-green-600 text-white">
-											<Star className="w-3 h-3 mr-1" />
-											{categoryTitle}
-										</Badge>
-									))}
-									{selectedCategories.length > 6 && (
-										<Badge
-											variant="outline"
-											className="text-green-700 border-green-300">
-											+{selectedCategories.length - 6} more
-										</Badge>
-									)}
-								</div>
+					<div className="flex">
+						<div className="flex-shrink-0">
+							{notification.type === 'success' ? (
+								<CheckCircle className="h-5 w-5 text-green-400" />
 							) : (
-								<p className="text-sm text-green-600 italic">
-									No platform categories selected yet. Click "Manage Selection"
-									to choose from {platformCategories?.length || 0} available
-									categories.
-								</p>
+								<AlertCircle className="h-5 w-5 text-red-400" />
 							)}
 						</div>
-						<div>
-							<p className="text-sm text-green-700 mb-3">
-								<strong>
-									Available to Select (
-									{(platformCategories?.length || 0) -
-										(selectedCategories?.length || 0)}
-									):
-								</strong>
-							</p>
-							{platformCategories && platformCategories.length > 0 ? (
-								<div className="flex flex-wrap gap-2">
-									{platformCategories
-										.filter((cat) => !selectedCategories?.includes(cat.title))
-										.slice(0, 4)
-										.map((category) => (
-											<Badge
-												key={category._id}
-												variant="outline"
-												className="text-green-700 border-green-300">
-												{category.title}
-											</Badge>
-										))}
-									{platformCategories.length -
-										(selectedCategories?.length || 0) >
-										4 && (
-										<Badge
-											variant="outline"
-											className="text-green-700 border-green-300">
-											+
-											{platformCategories.length -
-												(selectedCategories?.length || 0) -
-												4}{' '}
-											more
-										</Badge>
-									)}
-								</div>
-							) : (
-								<p className="text-sm text-green-600 italic">
-									Loading platform categories...
-								</p>
-							)}
+						<div className="ml-3">
+							<p className="text-sm font-medium">{notification.message}</p>
 						</div>
 					</div>
+				</div>
+			)}
+
+			{/* Header */}
+			<div className="flex items-center justify-between">
+				<h1 className="text-2xl font-bold text-gray-900">
+					Category Management
+				</h1>
+				<Button onClick={handleRefreshData} variant="outline" size="sm">
+					<RefreshCw className="h-4 w-4 mr-2" />
+					Refresh
+				</Button>
+			</div>
+
+			{/* Platform Category Management Section */}
+			<Card>
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2">
+						<Globe className="h-5 w-5" />
+						Platform Category Management
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					<div className="flex items-center justify-between">
+						<div>
+							<p className="text-sm text-gray-600">
+								Selected Platform Categories ({selectedCategories?.length || 0})
+							</p>
+							<p className="text-xs text-gray-500">
+								Available to Select (
+								{(platformCategories?.length || 0) -
+									(selectedCategories?.length || 0)}
+								)
+							</p>
+						</div>
+						<Button onClick={() => setIsSelectionDialogOpen(true)}>
+							<Settings className="h-4 w-4 mr-2" />
+							Manage Selection
+						</Button>
+					</div>
+
+					{/* Selected Categories Display */}
+					{selectedCategories && selectedCategories.length > 0 ? (
+						<div className="flex flex-wrap gap-2">
+							{selectedCategories.slice(0, 8).map((category, index) => (
+								<Badge key={index} variant="secondary">
+									{category}
+								</Badge>
+							))}
+							{selectedCategories.length > 8 && (
+								<Badge variant="outline">
+									+{selectedCategories.length - 8} more
+								</Badge>
+							)}
+						</div>
+					) : (
+						<p className="text-sm text-gray-500">
+							No platform categories selected yet. Click "Manage Selection" to
+							choose from {platformCategories?.length || 0} available
+							categories.
+						</p>
+					)}
 				</CardContent>
 			</Card>
 
-			{/* ✅ Enhanced Vendor Categories Section */}
+			{/* Custom Categories Section */}
 			<Card>
-				<CardHeader>
-					<CardTitle className="flex items-center justify-between">
-						<span className="flex items-center">
-							<User className="w-5 h-5 mr-2" />
-							Your Custom Categories ({vendorCategories?.length || 0})
-						</span>
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => setIsDialogOpen(true)}
-							disabled={isLoading}>
-							<Plus className="w-4 h-4 mr-2" />
-							Add Custom Category
-						</Button>
-						<Button
-							onClick={() => {
-								refetchCategories();
-								console.log('🔄 Force refreshing categories...');
-							}}
-							variant="outline">
-							Force Refresh Categories
-						</Button>
+				<CardHeader className="flex flex-row items-center justify-between">
+					<CardTitle className="flex items-center gap-2">
+						<Package className="h-5 w-5" />
+						Custom Categories ({vendorCategories?.length || 0})
 					</CardTitle>
+					<Button onClick={() => setIsDialogOpen(true)}>
+						<Plus className="h-4 w-4 mr-2" />
+						Add Category
+					</Button>
 				</CardHeader>
 				<CardContent>
 					{vendorCategories && vendorCategories.length > 0 ? (
-						<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+						<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 							{vendorCategories.map((category) => (
 								<Card
 									key={category._id || category.id}
-									className="hover:shadow-md transition-shadow border-purple-200">
-									<CardContent className="p-4">
-										{/* Category Image */}
-										{category.imageUrl && (
-											<div className="w-full h-32 bg-gray-100 rounded-lg mb-3 overflow-hidden">
-												<img
-													src={category.imageUrl}
-													alt={category.title}
-													className="w-full h-full object-cover"
-													onError={(e) => {
-														e.target.src = '/placeholder-category.jpg';
-													}}
-												/>
-											</div>
-										)}
-
-										{/* Category Header */}
-										<div className="flex items-start justify-between mb-2">
-											<h4 className="font-medium text-gray-900 flex-1">
+									className="hover:shadow-md transition-shadow">
+									<CardHeader className="pb-2">
+										<div className="flex items-start justify-between">
+											<CardTitle className="text-lg">
 												{category.title}
-											</h4>
-											<div className="flex items-center space-x-1 ml-2">
-												<Badge
-													variant={category.isActive ? 'default' : 'secondary'}
-													className="text-xs">
-													{category.isActive ? 'Active' : 'Inactive'}
-												</Badge>
-												{category.isActive ? (
-													<Eye className="w-3 h-3 text-green-600" />
-												) : (
-													<EyeOff className="w-3 h-3 text-gray-400" />
-												)}
+											</CardTitle>
+											<div className="flex gap-2">
+												<Button
+													variant="ghost"
+													size="sm"
+													onClick={() => handleEditCategory(category)}>
+													<Edit className="h-4 w-4" />
+												</Button>
+												<Button
+													variant="ghost"
+													size="sm"
+													onClick={() =>
+														handleDeleteCategory(category._id || category.id)
+													}>
+													<Trash2 className="h-4 w-4" />
+												</Button>
 											</div>
 										</div>
-
-										{/* Category Description */}
-										<p className="text-sm text-gray-600 mb-3 line-clamp-2">
+									</CardHeader>
+									<CardContent>
+										{category.processedImageUrl || category.imageUrl ? (
+											<img
+												src={category.processedImageUrl || category.imageUrl}
+												alt={category.title}
+												className="w-full h-32 object-cover rounded-md mb-3"
+											/>
+										) : null}
+										<p className="text-sm text-gray-600 line-clamp-3">
 											{category.description}
 										</p>
-
-										{/* Category Meta */}
-										<div className="flex flex-wrap gap-1 mb-3">
-											<Badge variant="outline" className="text-xs">
-												{category.type || 'room'}
-											</Badge>
+										<div className="mt-2 flex items-center gap-2">
 											<Badge
-												variant="outline"
-												className="text-xs text-purple-600">
-												Custom
+												variant={category.isActive ? 'default' : 'secondary'}>
+												{category.isActive ? 'Active' : 'Inactive'}
 											</Badge>
-											{category.source === 'vendor' && (
-												<Badge
-													variant="outline"
-													className="text-xs text-indigo-600">
-													Editable
-												</Badge>
-											)}
-										</div>
-
-										{/* Created Date */}
-										<p className="text-xs text-gray-500 mb-3">
-											Created: {formatDate(category.createdAt)}
-										</p>
-
-										{/* Action Buttons */}
-										<div className="flex justify-between items-center">
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => handleEditCategory(category)}
-												disabled={category.source !== 'vendor' || isLoading}>
-												<Edit className="w-3 h-3 mr-1" />
-												Edit
-											</Button>
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() =>
-													handleDeleteCategory(category._id || category.id)
-												}
-												disabled={category.source !== 'vendor' || isLoading}
-												className="text-red-600 hover:text-red-700 hover:border-red-300">
-												<Trash2 className="w-3 h-3 mr-1" />
-												Delete
-											</Button>
+											<Badge variant="outline">{category.type || 'room'}</Badge>
 										</div>
 									</CardContent>
 								</Card>
 							))}
 						</div>
 					) : (
-						<div className="text-center py-12">
-							<Package className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-							<h3 className="text-xl font-medium text-gray-900 mb-2">
-								No custom categories yet
+						<div className="text-center py-8">
+							<Package className="mx-auto h-12 w-12 text-gray-400" />
+							<h3 className="mt-2 text-sm font-semibold text-gray-900">
+								No Custom Categories
 							</h3>
-							<p className="text-gray-500 mb-6">
+							<p className="mt-1 text-sm text-gray-500">
 								Create your own categories to better organize your interior
-								design services. You can also select from{' '}
-								{platformCategories?.length || 0} platform categories.
+								design services.
 							</p>
-							<div className="flex justify-center gap-3">
-								<Button
-									variant="outline"
-									onClick={() => setIsSelectionDialogOpen(true)}
-									disabled={isLoading}>
-									<Globe className="w-5 h-5 mr-2" />
-									Select Platform Categories
-								</Button>
-								<Button
-									onClick={() => setIsDialogOpen(true)}
-									disabled={isLoading}>
-									<Plus className="w-5 h-5 mr-2" />
-									Create Custom Category
+							<div className="mt-6">
+								<Button onClick={() => setIsDialogOpen(true)}>
+									<Plus className="h-4 w-4 mr-2" />
+									Create Category
 								</Button>
 							</div>
 						</div>
@@ -858,175 +643,105 @@ const AddCategory = () => {
 				</CardContent>
 			</Card>
 
-			{/* ✅ Platform Category Selection Dialog */}
+			{/* Platform Category Selection Dialog */}
 			<Dialog
 				open={isSelectionDialogOpen}
 				onOpenChange={setIsSelectionDialogOpen}>
-				<DialogContent className="sm:max-w-[800px] max-h-[80vh] overflow-y-auto">
+				<DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle>Select Platform Categories</DialogTitle>
-						<p className="text-sm text-gray-600">
-							Choose which platform categories you want to offer services for.
-							Currently selected: {tempSelectedCategories.length}
-						</p>
 					</DialogHeader>
-
 					<div className="space-y-4">
+						<p className="text-sm text-gray-600">
+							Choose from {platformCategories?.length || 0} available platform
+							categories. Currently selected: {tempSelectedCategories.length}
+						</p>
+
 						{platformCategories && platformCategories.length > 0 ? (
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-96 overflow-y-auto">
-								{platformCategories.map((category) => {
-									const isSelected = tempSelectedCategories.includes(
-										category.title
-									);
-									return (
-										<Card
-											key={category._id}
-											className={`cursor-pointer transition-all ${
-												isSelected
-													? 'border-blue-500 bg-blue-50'
-													: 'border-gray-200 hover:border-gray-300'
-											}`}
-											onClick={() =>
-												handlePlatformCategoryToggle(category.title)
-											}>
-											<CardContent className="p-4">
-												<div className="flex items-start justify-between">
-													<div className="flex-1">
-														<div className="flex items-center space-x-2 mb-2">
-															<input
-																type="checkbox"
-																checked={isSelected}
-																onChange={() =>
-																	handlePlatformCategoryToggle(category.title)
-																}
-																className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
-															/>
-															<h4 className="font-medium text-gray-900">
-																{category.title}
-															</h4>
-														</div>
-														<p className="text-sm text-gray-600 mb-2">
-															{category.description}
-														</p>
-														<div className="flex flex-wrap gap-1">
-															<Badge variant="outline" className="text-xs">
-																{category.type}
-															</Badge>
-															<Badge
-																variant="outline"
-																className="text-xs text-blue-600">
-																Platform
-															</Badge>
-															{category.productCount > 0 && (
-																<Badge
-																	variant="outline"
-																	className="text-xs text-green-600">
-																	{category.productCount} products
-																</Badge>
-															)}
-														</div>
-													</div>
-													{category.imageUrl && (
-														<div className="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden ml-3">
-															<img
-																src={category.imageUrl}
-																alt={category.title}
-																className="w-full h-full object-cover"
-															/>
-														</div>
-													)}
-												</div>
-											</CardContent>
-										</Card>
-									);
-								})}
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-96 overflow-y-auto">
+								{platformCategories.map((category) => (
+									<div
+										key={category.title}
+										onClick={() => handlePlatformCategoryToggle(category.title)}
+										className={`p-3 border rounded-lg cursor-pointer transition-all ${
+											tempSelectedCategories.includes(category.title)
+												? 'border-blue-500 bg-blue-50'
+												: 'border-gray-200 hover:border-gray-300'
+										}`}>
+										<div className="flex items-center gap-2">
+											<input
+												type="checkbox"
+												checked={tempSelectedCategories.includes(
+													category.title
+												)}
+												readOnly
+												className="rounded"
+											/>
+											<div>
+												<h4 className="font-medium">{category.title}</h4>
+												<p className="text-sm text-gray-600 line-clamp-2">
+													{category.description}
+												</p>
+											</div>
+										</div>
+									</div>
+								))}
 							</div>
 						) : (
-							<div className="text-center py-8">
-								<Globe className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-								<p className="text-gray-500">
-									No platform categories available
-								</p>
-							</div>
+							<p className="text-sm text-gray-500">
+								No platform categories available
+							</p>
 						)}
 					</div>
-
-					<DialogFooter className="gap-3">
-						<Button
-							variant="outline"
-							onClick={handleCloseSelectionDialog}
-							disabled={updatingSelection}>
+					<DialogFooter>
+						<Button variant="outline" onClick={handleCloseSelectionDialog}>
 							Cancel
 						</Button>
 						<Button
 							onClick={handleSaveCategorySelection}
 							disabled={updatingSelection}>
-							{updatingSelection ? (
-								<>
-									<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-									Saving...
-								</>
-							) : (
-								<>Save Selection ({tempSelectedCategories.length})</>
-							)}
+							{updatingSelection ? 'Saving...' : 'Save Selection'}
 						</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
 
-			{/* ✅ Add/Edit Category Dialog */}
+			{/* Add/Edit Category Dialog */}
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-				<DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+				<DialogContent className="max-w-lg">
 					<DialogHeader>
 						<DialogTitle>
-							{isEditMode
-								? 'Edit Custom Category'
-								: 'Create New Custom Category'}
+							{isEditMode ? 'Edit Category' : 'Add New Category'}
 						</DialogTitle>
-						<p className="text-sm text-gray-600">
-							{isEditMode
-								? 'Update your custom category details'
-								: 'Create a category specific to your business needs'}
-						</p>
 					</DialogHeader>
-
-					{formError && (
-						<div className="p-3 bg-red-50 border border-red-200 rounded-md">
-							<div className="flex">
-								<AlertCircle className="w-4 h-4 text-red-500 mr-2 mt-0.5" />
-								<p className="text-sm text-red-600">{formError}</p>
-							</div>
-						</div>
-					)}
-
 					<div className="space-y-4">
-						{/* Category Title */}
-						<div className="space-y-2">
-							<Label htmlFor="title" className="text-sm font-medium">
-								Category Title *
-							</Label>
+						{formError && (
+							<div className="rounded-md bg-red-50 p-4">
+								<div className="flex">
+									<AlertCircle className="h-5 w-5 text-red-400" />
+									<div className="ml-3">
+										<p className="text-sm text-red-800">{formError}</p>
+									</div>
+								</div>
+							</div>
+						)}
+
+						<div>
+							<Label htmlFor="title">Category Title</Label>
 							<Input
 								id="title"
-								placeholder="e.g., Luxury Modern Interiors, Smart Home Design"
 								value={categoryData.title}
 								onChange={(e) =>
 									setCategoryData({ ...categoryData, title: e.target.value })
 								}
-								className="w-full"
+								placeholder="Enter category title"
 							/>
-							<p className="text-xs text-gray-500">
-								This will be your custom category name, unique to your business.
-							</p>
 						</div>
 
-						{/* Category Description */}
-						<div className="space-y-2">
-							<Label htmlFor="description" className="text-sm font-medium">
-								Description *
-							</Label>
+						<div>
+							<Label htmlFor="description">Description</Label>
 							<Textarea
 								id="description"
-								placeholder="Describe what this category includes and the services you offer..."
 								value={categoryData.description}
 								onChange={(e) =>
 									setCategoryData({
@@ -1034,16 +749,13 @@ const AddCategory = () => {
 										description: e.target.value,
 									})
 								}
+								placeholder="Enter category description"
 								rows={3}
-								className="w-full"
 							/>
 						</div>
 
-						{/* Category Type */}
-						<div className="space-y-2">
-							<Label htmlFor="type" className="text-sm font-medium">
-								Category Type *
-							</Label>
+						<div>
+							<Label htmlFor="type">Category Type</Label>
 							<Select
 								value={categoryData.type}
 								onValueChange={(value) =>
@@ -1053,92 +765,48 @@ const AddCategory = () => {
 									<SelectValue placeholder="Select category type" />
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value="room">Room Type</SelectItem>
+									<SelectItem value="room">Room</SelectItem>
+									<SelectItem value="style">Style</SelectItem>
 									<SelectItem value="service">Service</SelectItem>
-									<SelectItem value="style">Design Style</SelectItem>
+									<SelectItem value="other">Other</SelectItem>
 								</SelectContent>
 							</Select>
 						</div>
 
-						{/* Category Image */}
-						<div className="space-y-2">
-							<Label htmlFor="image" className="text-sm font-medium">
-								Category Image (Optional)
-							</Label>
-							<div className="space-y-3">
-								<div className="flex items-center space-x-2">
-									<Input
-										ref={fileInputRef}
-										id="image"
-										type="file"
-										accept="image/*"
-										onChange={handleImageUpload}
-										className="flex-1"
-									/>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => fileInputRef.current?.click()}>
-										<Upload className="w-4 h-4 mr-2" />
-										Browse
-									</Button>
-								</div>
-
+						<div>
+							<Label htmlFor="image">Category Image</Label>
+							<div className="mt-1">
+								<input
+									ref={fileInputRef}
+									type="file"
+									accept="image/*"
+									onChange={handleImageUpload}
+									className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+								/>
 								{imagePreview && (
-									<div className="relative">
+									<div className="mt-2 relative">
 										<img
 											src={imagePreview}
 											alt="Preview"
-											className="w-full h-32 object-cover rounded-lg border"
+											className="h-20 w-20 object-cover rounded-md"
 										/>
 										<Button
 											type="button"
-											variant="outline"
+											variant="destructive"
 											size="sm"
-											className="absolute top-2 right-2"
+											className="absolute -top-2 -right-2 h-6 w-6 rounded-full p-0"
 											onClick={handleRemoveImage}>
-											<Trash2 className="w-3 h-3" />
+											<X className="h-3 w-3" />
 										</Button>
 									</div>
-								)}
-
-								{categoryData.image && (
-									<p className="text-sm text-green-600 flex items-center">
-										<CheckCircle className="w-4 h-4 mr-1" />
-										Image selected: {categoryData.image.name}
-									</p>
 								)}
 							</div>
 						</div>
 
-						{/* SEO Metadata */}
-						<div className="space-y-2">
-							<Label htmlFor="seoTitle" className="text-sm font-medium">
-								SEO Title (Optional)
-							</Label>
-							<Input
-								id="seoTitle"
-								placeholder="SEO optimized title for search engines"
-								value={categoryData.metadata.seoTitle}
-								onChange={(e) =>
-									setCategoryData({
-										...categoryData,
-										metadata: {
-											...categoryData.metadata,
-											seoTitle: e.target.value,
-										},
-									})
-								}
-								className="w-full"
-							/>
-						</div>
-
-						{/* Active Status */}
 						<div className="flex items-center space-x-2">
 							<input
-								id="isActive"
 								type="checkbox"
+								id="isActive"
 								checked={categoryData.isActive}
 								onChange={(e) =>
 									setCategoryData({
@@ -1146,32 +814,23 @@ const AddCategory = () => {
 										isActive: e.target.checked,
 									})
 								}
-								className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+								className="rounded"
 							/>
-							<Label htmlFor="isActive" className="text-sm font-medium">
-								Category is active and visible to clients
-							</Label>
+							<Label htmlFor="isActive">Active</Label>
 						</div>
 					</div>
-
-					<DialogFooter className="gap-3">
-						<Button
-							variant="outline"
-							onClick={handleCloseDialog}
-							disabled={creatingCategory || updatingCategory}>
+					<DialogFooter>
+						<Button variant="outline" onClick={handleCloseDialog}>
 							Cancel
 						</Button>
 						<Button
 							onClick={handleSubmitCategory}
 							disabled={creatingCategory || updatingCategory}>
-							{creatingCategory || updatingCategory ? (
-								<>
-									<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-									{isEditMode ? 'Updating...' : 'Creating...'}
-								</>
-							) : (
-								<>{isEditMode ? 'Update Category' : 'Create Category'}</>
-							)}
+							{creatingCategory || updatingCategory
+								? 'Saving...'
+								: isEditMode
+								? 'Update Category'
+								: 'Create Category'}
 						</Button>
 					</DialogFooter>
 				</DialogContent>

@@ -9,6 +9,7 @@ import {
 	MessageSquare,
 	Package,
 	Plus,
+	Settings, // ✅ Added Settings icon
 	ShoppingCart,
 	Star,
 	User,
@@ -23,7 +24,7 @@ import {
 	useGetMyProductsQuery,
 	useGetMyReviewsQuery,
 	useGetUnreadCountQuery,
-	useGetVendorAvailableCategoriesQuery, // ✅ Added missing import
+	useGetVendorAvailableCategoriesQuery,
 	useGetVendorProfileQuery,
 	useGetVendorSelectedCategoriesQuery,
 	useLogoutMutation,
@@ -57,7 +58,6 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 		{ skip: !isAuthenticated }
 	);
 
-	// ✅ Added hook for selected platform categories
 	const { data: selectedCategoriesData } = useGetVendorSelectedCategoriesQuery(
 		undefined,
 		{ skip: !isAuthenticated }
@@ -73,19 +73,16 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 	// Extract vendor data
 	const vendor = vendorData?.data?.vendor;
 
-	// ✅ Calculate registered categories count (selected platform + custom vendor)
+	// Calculate registered categories count
 	const registeredCategoriesCount = useMemo(() => {
-		// Get selected platform categories count
 		const selectedCategories =
 			selectedCategoriesData?.data || vendor?.categories || [];
 		const selectedPlatformCount = selectedCategories.length || 0;
 
-		// Get custom vendor categories count
 		const available = categoriesData?.data || [];
 		const vendorCategories = available.filter((cat) => cat.source === 'vendor');
 		const customVendorCount = vendorCategories.length || 0;
 
-		// Return total registered categories
 		return selectedPlatformCount + customVendorCount;
 	}, [categoriesData, selectedCategoriesData, vendor]);
 
@@ -93,17 +90,23 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 	const stats = useMemo(() => {
 		return {
 			totalProducts: productsData?.data?.products?.length || 0,
-			totalCategories: registeredCategoriesCount, // ✅ Fixed: Now shows only registered categories
+			totalCategories: registeredCategoriesCount,
 			totalReviews: reviewsData?.data?.length || 0,
 			unreadMessages: unreadCountData?.data?.count || 0,
 		};
 	}, [productsData, registeredCategoriesCount, reviewsData, unreadCountData]);
 
+	// ✅ Updated navItems with Profile Settings
 	const navItems = [
 		{
 			title: 'Dashboard',
 			href: '/vendor/dashboard',
 			icon: LayoutDashboard,
+		},
+		{
+			title: 'Profile Settings', // ✅ Added Profile Settings
+			href: '/vendor/vendor-detail',
+			icon: Settings,
 		},
 		{
 			title: 'Views',
@@ -173,7 +176,7 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 				/>
 			)}
 
-			{/* ✅ FIXED: Sidebar - Full Height & Fixed Position */}
+			{/* Sidebar */}
 			<div
 				className={cn(
 					'fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 shadow-lg transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-0',
@@ -232,7 +235,7 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 					</div>
 				</div>
 
-				{/* ✅ FIXED: Navigation - Proper Scroll Container */}
+				{/* Navigation */}
 				<div className="flex-1 flex flex-col overflow-hidden">
 					<nav className="flex-1 px-4 py-4 overflow-y-auto">
 						<div className="space-y-1">

@@ -10,13 +10,14 @@ import {
 import AuthGuard from './AuthGuard';
 import VendorLayout from './components/VendorLayout';
 import VendorLogin from './components/VendorLogin';
+import ProductDetail from './pages/ProductDetail';
 import { store } from './store';
-
 // Import components
 import AddCategory from './pages/AddCategory';
 import AddProduct from './pages/AddProduct';
 import ListCategories from './pages/ListCategories';
 import ListProducts from './pages/ListProducts';
+import Messages from './pages/Messages';
 import Reviews from './pages/Reviews';
 import VendorDashboard from './pages/VendorDashboard';
 import VendorDetail from './pages/VendorDetail';
@@ -107,6 +108,7 @@ function App() {
 									<VendorLayout>
 										<Routes>
 											<Route path="dashboard" element={<VendorDashboard />} />
+											<Route path="messages" element={<Messages />} />
 											<Route path="views" element={<Views />} />
 											<Route path="add-category" element={<AddCategory />} />
 											<Route path="add-product" element={<AddProduct />} />
@@ -114,6 +116,7 @@ function App() {
 												path="list-categories"
 												element={<ListCategories />}
 											/>
+											<Route path="/products/:id" element={<ProductDetail />} />
 											<Route path="list-products" element={<ListProducts />} />
 											<Route path="reviews" element={<Reviews />} />
 											<Route path="vendor-detail" element={<VendorDetail />} />

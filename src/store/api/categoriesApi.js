@@ -37,27 +37,31 @@ export const categoriesApi = createApi({
 			providesTags: ['SelectedCategory'],
 		}),
 
-		// Update vendor selected categories
 		updateVendorSelectedCategories: builder.mutation({
-			query: (selectedCategories) => ({
+			query: (payload) => ({
 				url: '/categories/vendor/selected',
 				method: 'PUT',
-				body: { selectedCategories },
+				body: payload,
 			}),
-			invalidatesTags: ['SelectedCategory', 'VendorCategory'],
+			invalidatesTags: [
+				'SelectedCategory',
+				'VendorCategory',
+				'VendorDashboard',
+				'VendorProfile',
+			],
 		}),
 
-		// Create vendor category
 		createVendorCategory: builder.mutation({
 			query: ({ categoryData, image }) => {
 				const formData = new FormData();
 
-				Object.entries(categoryData).forEach(([key, value]) => {
-					if (value !== null && value !== undefined) {
-						formData.append(key, value);
-					}
-				});
-
+				formData.append('title', categoryData.title);
+				formData.append('description', categoryData.description);
+				formData.append('type', categoryData.type);
+				formData.append('isActive', categoryData.isActive);
+				if (categoryData.metadata) {
+					formData.append('metadata', JSON.stringify(categoryData.metadata));
+				}
 				if (image) {
 					formData.append('image', image);
 				}
@@ -68,7 +72,7 @@ export const categoriesApi = createApi({
 					body: formData,
 				};
 			},
-			invalidatesTags: ['VendorCategory', 'Category'],
+			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
 		}),
 
 		// Update vendor category
@@ -76,11 +80,14 @@ export const categoriesApi = createApi({
 			query: ({ categoryId, categoryData, image }) => {
 				const formData = new FormData();
 
-				Object.entries(categoryData).forEach(([key, value]) => {
-					if (value !== null && value !== undefined) {
-						formData.append(key, value);
-					}
-				});
+				formData.append('title', categoryData.title);
+				formData.append('description', categoryData.description);
+				formData.append('type', categoryData.type);
+				formData.append('isActive', categoryData.isActive);
+
+				if (categoryData.metadata) {
+					formData.append('metadata', JSON.stringify(categoryData.metadata));
+				}
 
 				if (image) {
 					formData.append('image', image);
@@ -92,7 +99,7 @@ export const categoriesApi = createApi({
 					body: formData,
 				};
 			},
-			invalidatesTags: ['VendorCategory', 'Category'],
+			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
 		}),
 
 		// Delete vendor category
@@ -101,7 +108,7 @@ export const categoriesApi = createApi({
 				url: `/categories/vendor/${categoryId}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['VendorCategory', 'Category'],
+			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
 		}),
 
 		// Get parent categories for dropdown

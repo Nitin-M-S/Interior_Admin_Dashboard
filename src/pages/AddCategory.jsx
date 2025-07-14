@@ -1,5 +1,4 @@
 // src/pages/AddCategory.jsx
-
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,65 +36,89 @@ import {
 	Upload,
 	User,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { useVendor } from '../context/VendorContext';
+import { useGetVendorDashboardQuery } from '../store/api';
+// ✅ Import RTK Query hooks instead of context
+import {
+	useCreateVendorCategoryMutation,
+	useDeleteVendorCategoryMutation,
+	useGetAllCategoriesQuery,
+	useGetVendorAvailableCategoriesQuery,
+	useGetVendorProfileQuery,
+	useGetVendorSelectedCategoriesQuery,
+	useUpdateVendorCategoryMutation,
+	useUpdateVendorSelectedCategoriesMutation,
+} from '../store/api';
 
 const AddCategory = () => {
-	const {
-		// ✅ Enhanced Category Data from Context
-		// availableCategories,
-		selectedCategories,
-		platformCategories,
-		vendorCategories,
-		categories, // Backward compatibility
-
-		// Core Data
-		vendor,
-
-		// State
-		isAuthenticated,
-		loading,
-		error,
-		dataLoaded,
-
-		// ✅ Enhanced Category Functions
-		addVendorCategory,
-		updateVendorCategory,
-		deleteVendorCategory,
-		updateSelectedCategories,
-		refreshCategories,
-
-		// Backward compatibility functions
-		addCategory,
-		updateCategory,
-		deleteCategory,
-
-		// Functions
-		refreshData,
-		clearError,
-		addNotification,
-
-		// Helper Functions
-		formatDate,
-	} = useVendor();
-
 	const navigate = useNavigate();
 	const fileInputRef = useRef(null);
+	const { isAuthenticated } = useSelector((state) => state.auth);
+
+	// ✅ RTK Query hooks for data fetching
+	const { data: vendorData, isLoading: vendorLoading } =
+		useGetVendorProfileQuery(undefined, {
+			skip: !isAuthenticated,
+		});
+
+	const {
+		data: availableCategoriesData,
+		isLoading: categoriesLoading,
+		refetch: refetchCategories,
+	} = useGetVendorAvailableCategoriesQuery(undefined, {
+		skip: !isAuthenticated,
+	});
+
+	const {
+		data: selectedCategoriesData,
+		isLoading: selectedLoading,
+		refetch: refetchSelected,
+	} = useGetVendorSelectedCategoriesQuery(undefined, {
+		skip: !isAuthenticated,
+	});
+
+	const { data: allCategoriesData } = useGetAllCategoriesQuery('platform', {
+		skip: !isAuthenticated,
+	});
+
+	// ✅ RTK Query mutations
+	const [updateSelectedCategories, { isLoading: updatingSelection }] =
+		useUpdateVendorSelectedCategoriesMutation();
+	const [createVendorCategory, { isLoading: creatingCategory }] =
+		useCreateVendorCategoryMutation();
+	const [updateVendorCategory, { isLoading: updatingCategory }] =
+		useUpdateVendorCategoryMutation();
+	const [deleteVendorCategory, { isLoading: deletingCategory }] =
+		useDeleteVendorCategoryMutation();
+
+	// ✅ Process data from API responses
+	const vendor = useMemo(() => vendorData?.data?.vendor, [vendorData]);
+
+	const { platformCategories, vendorCategories } = useMemo(() => {
+		const available = availableCategoriesData?.data || [];
+		return {
+			platformCategories: available.filter((cat) => cat.source === 'platform'),
+			vendorCategories: available.filter((cat) => cat.source === 'vendor'),
+		};
+	}, [availableCategoriesData]);
+
+	const selectedCategories = useMemo(() => {
+		return selectedCategoriesData?.data || vendor?.categories || [];
+	}, [selectedCategoriesData, vendor]);
 
 	// Local state management
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [isEditMode, setIsEditMode] = useState(false);
 	const [editingCategory, setEditingCategory] = useState(null);
-	const [submitting, setSubmitting] = useState(false);
 	const [formError, setFormError] = useState('');
 	const [imagePreview, setImagePreview] = useState(null);
-	const [refreshing, setRefreshing] = useState(false);
+	const [notification, setNotification] = useState(null);
 
-	// ✅ NEW: Platform category selection state
+	// ✅ Platform category selection state
 	const [isSelectionDialogOpen, setIsSelectionDialogOpen] = useState(false);
 	const [tempSelectedCategories, setTempSelectedCategories] = useState([]);
-	const [loadingSelection, setLoadingSelection] = useState(false);
 
 	// Form data state
 	const [categoryData, setCategoryData] = useState({
@@ -111,43 +134,45 @@ const AddCategory = () => {
 		},
 	});
 
-	// ✅ Initialize temp selected categories when component loads
+	// In AddCategory.jsx - add this useEffect for debugging
+	useEffect(() => {
+		console.log(
+			'🔍 DEBUG - Available Categories Raw Data:',
+			availableCategoriesData
+		);
+		console.log('🔍 DEBUG - Filtered Platform Categories:', platformCategories);
+		console.log('🔍 DEBUG - Filtered Vendor Categories:', vendorCategories);
+
+		if (availableCategoriesData?.data) {
+			console.log('🔍 DEBUG - All categories with source field:');
+			availableCategoriesData.data.forEach((cat, index) => {
+				console.log(
+					`  ${index + 1}. ${cat.title} - source: ${
+						cat.source
+					} - categoryType: ${cat.categoryType}`
+				);
+			});
+		}
+	}, [availableCategoriesData, platformCategories, vendorCategories]);
+
+	// ✅ Initialize temp selected categories
 	useEffect(() => {
 		if (selectedCategories && selectedCategories.length > 0) {
 			setTempSelectedCategories([...selectedCategories]);
 		}
 	}, [selectedCategories]);
 
-	// Load data on component mount
-	useEffect(() => {
-		console.log('🔍 AddCategory Debug:');
-		if (isAuthenticated && !dataLoaded) {
-			handleRefreshData();
-		}
-	}, [isAuthenticated, dataLoaded]);
+	// ✅ Notification helper
+	const addNotification = (notif) => {
+		setNotification(notif);
+		setTimeout(() => setNotification(null), notif.duration || 3000);
+	};
 
-	// Add this useEffect in AddCategory.jsx
-	useEffect(() => {
-		console.log('🔍 AddCategory Debug:', {
-			isAuthenticated,
-			dataLoaded,
-			platformCategoriesCount: platformCategories?.length || 0,
-			vendorCategoriesCount: vendorCategories?.length || 0,
-			// totalAvailable: availableCategories?.length || 0,
-		});
-	}, [
-		isAuthenticated,
-		dataLoaded,
-		platformCategories,
-		vendorCategories,
-		// availableCategories,
-	]);
-
-	useEffect(() => {
-		return () => {
-			clearError();
-		};
-	}, [clearError]);
+	// ✅ Format date helper
+	const formatDate = (dateString) => {
+		if (!dateString) return 'N/A';
+		return new Date(dateString).toLocaleDateString();
+	};
 
 	// ✅ Handle platform category selection
 	const handlePlatformCategoryToggle = (categoryTitle) => {
@@ -159,13 +184,15 @@ const AddCategory = () => {
 			}
 		});
 	};
-
+	const { refetch: refetchDashboard } = useGetVendorDashboardQuery(undefined, {
+		skip: !isAuthenticated,
+	});
 	// ✅ Save platform category selection
 	const handleSaveCategorySelection = async () => {
 		try {
-			setLoadingSelection(true);
-
-			await updateSelectedCategories(tempSelectedCategories);
+			await updateSelectedCategories({
+				selectedCategories: tempSelectedCategories,
+			}).unwrap();
 
 			addNotification({
 				type: 'success',
@@ -174,15 +201,19 @@ const AddCategory = () => {
 			});
 
 			setIsSelectionDialogOpen(false);
+
+			await Promise.all([
+				refetchSelected(),
+				refetchDashboard(), // Force dashboard refresh
+				refetchCategories(),
+			]);
 		} catch (error) {
 			console.error('Failed to update category selection:', error);
 			addNotification({
 				type: 'error',
-				message: error.message || 'Failed to update category selection',
+				message: error.data?.message || 'Failed to update category selection',
 				duration: 5000,
 			});
-		} finally {
-			setLoadingSelection(false);
 		}
 	};
 
@@ -262,21 +293,21 @@ const AddCategory = () => {
 		return true;
 	};
 
-	// ✅ Enhanced form submission using new functions
+	// ✅ Enhanced form submission
+	// In AddCategory.jsx - update the handleSubmitCategory function
 	const handleSubmitCategory = async () => {
 		if (!validateForm()) return;
 
 		try {
-			setSubmitting(true);
 			setFormError('');
 
 			if (isEditMode && editingCategory) {
-				// Update existing vendor category using enhanced function
-				await updateVendorCategory(
-					editingCategory._id || editingCategory.id,
+				// Update existing vendor category
+				await updateVendorCategory({
+					categoryId: editingCategory._id || editingCategory.id,
 					categoryData,
-					categoryData.image
-				);
+					image: categoryData.image,
+				}).unwrap();
 
 				addNotification({
 					type: 'success',
@@ -284,8 +315,11 @@ const AddCategory = () => {
 					duration: 3000,
 				});
 			} else {
-				// Create new vendor category using enhanced function
-				await addVendorCategory(categoryData, categoryData.image);
+				// Create new vendor category
+				await createVendorCategory({
+					categoryData,
+					image: categoryData.image,
+				}).unwrap();
 
 				addNotification({
 					type: 'success',
@@ -297,13 +331,18 @@ const AddCategory = () => {
 			// Reset form and close dialog
 			resetForm();
 			setIsDialogOpen(false);
+
+			// ✅ ENHANCED: Force multiple cache refreshes
+			await Promise.all([
+				refetchCategories(), // Force refresh available categories
+				refetchSelected(), // Force refresh selected categories
+				refetchDashboard(), // Force refresh dashboard data
+			]);
 		} catch (error) {
 			console.error('Failed to save category:', error);
 			setFormError(
-				error.message || 'Failed to save category. Please try again.'
+				error.data?.message || 'Failed to save category. Please try again.'
 			);
-		} finally {
-			setSubmitting(false);
 		}
 	};
 
@@ -314,7 +353,7 @@ const AddCategory = () => {
 		setCategoryData({
 			title: category.title || '',
 			description: category.description || '',
-			image: null, // Don't set existing image file
+			image: null,
 			isActive: category.isActive !== false,
 			type: category.type || 'room',
 			metadata: category.metadata || {
@@ -332,7 +371,7 @@ const AddCategory = () => {
 		setIsDialogOpen(true);
 	};
 
-	// ✅ Enhanced delete using new function
+	// ✅ Enhanced delete
 	const handleDeleteCategory = async (categoryId) => {
 		if (
 			!window.confirm(
@@ -343,18 +382,20 @@ const AddCategory = () => {
 		}
 
 		try {
-			await deleteVendorCategory(categoryId);
+			await deleteVendorCategory(categoryId).unwrap();
 
 			addNotification({
 				type: 'success',
 				message: 'Category deleted successfully!',
 				duration: 3000,
 			});
+
+			refetchCategories();
 		} catch (error) {
 			console.error('Failed to delete category:', error);
 			addNotification({
 				type: 'error',
-				message: error.message || 'Failed to delete category',
+				message: error.data?.message || 'Failed to delete category',
 				duration: 5000,
 			});
 		}
@@ -397,11 +438,10 @@ const AddCategory = () => {
 		}
 	};
 
-	// ✅ Enhanced refresh using new functions
+	// ✅ Enhanced refresh
 	const handleRefreshData = async () => {
-		setRefreshing(true);
 		try {
-			await Promise.all([refreshData(), refreshCategories()]);
+			await Promise.all([refetchCategories(), refetchSelected()]);
 			addNotification({
 				type: 'success',
 				message: 'Data refreshed successfully!',
@@ -414,8 +454,6 @@ const AddCategory = () => {
 				message: 'Failed to refresh data',
 				duration: 5000,
 			});
-		} finally {
-			setRefreshing(false);
 		}
 	};
 
@@ -428,7 +466,6 @@ const AddCategory = () => {
 	// Close selection dialog
 	const handleCloseSelectionDialog = () => {
 		setIsSelectionDialogOpen(false);
-		// Reset temp selection to current selection
 		setTempSelectedCategories([...selectedCategories]);
 	};
 
@@ -455,7 +492,7 @@ const AddCategory = () => {
 	}
 
 	// Loading state
-	if (loading && !dataLoaded) {
+	if (vendorLoading || categoriesLoading || selectedLoading) {
 		return (
 			<div className="space-y-6">
 				<div className="text-center py-12">
@@ -466,38 +503,22 @@ const AddCategory = () => {
 		);
 	}
 
-	// Error state
-	if (error) {
-		return (
-			<div className="space-y-6">
-				<Card className="border-red-200">
-					<CardContent className="p-6 text-center">
-						<AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
-						<h2 className="text-xl font-semibold text-red-900 mb-2">
-							Error Loading Categories
-						</h2>
-						<p className="text-red-700 mb-4">{error}</p>
-						<div className="flex justify-center gap-3">
-							<Button onClick={clearError} variant="outline">
-								Dismiss
-							</Button>
-							<Button onClick={handleRefreshData} disabled={refreshing}>
-								{refreshing ? (
-									<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-								) : (
-									<RefreshCw className="w-4 h-4 mr-2" />
-								)}
-								Retry
-							</Button>
-						</div>
-					</CardContent>
-				</Card>
-			</div>
-		);
-	}
+	const isLoading = creatingCategory || updatingCategory || deletingCategory;
 
 	return (
 		<div className="space-y-6">
+			{/* ✅ Notification Display */}
+			{notification && (
+				<div
+					className={`p-4 rounded-md ${
+						notification.type === 'success'
+							? 'bg-green-50 text-green-800 border border-green-200'
+							: 'bg-red-50 text-red-800 border border-red-200'
+					}`}>
+					<p className="text-sm font-medium">{notification.message}</p>
+				</div>
+			)}
+
 			{/* Page Header */}
 			<div className="flex items-center justify-between">
 				<div>
@@ -513,68 +534,24 @@ const AddCategory = () => {
 						variant="outline"
 						size="sm"
 						onClick={handleRefreshData}
-						disabled={refreshing}>
-						{refreshing ? (
-							<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-						) : (
-							<RefreshCw className="w-4 h-4 mr-2" />
-						)}
+						disabled={isLoading}>
+						<RefreshCw className="w-4 h-4 mr-2" />
 						Refresh
 					</Button>
 					<Button
 						variant="outline"
-						onClick={() => setIsSelectionDialogOpen(true)}>
+						onClick={() => setIsSelectionDialogOpen(true)}
+						disabled={isLoading}>
 						<Settings className="w-4 h-4 mr-2" />
 						Select Categories
 					</Button>
-					<Button onClick={() => setIsDialogOpen(true)}>
+					<Button onClick={() => setIsDialogOpen(true)} disabled={isLoading}>
 						<Plus className="w-4 h-4 mr-2" />
 						Add Custom Category
 					</Button>
 				</div>
 			</div>
-			// Add this button at the top of your component for testing
-			<Button
-				onClick={async () => {
-					console.log('🔍 DIRECT API TEST - Bypassing all logic');
-					try {
-						const response = await fetch(
-							'http://localhost:5001/api/categories/vendor/available',
-							{
-								method: 'GET',
-								headers: {
-									Authorization: `Bearer ${localStorage.getItem('token')}`,
-									'Content-Type': 'application/json',
-								},
-							}
-						);
 
-						console.log('🔍 Response status:', response.status);
-						const data = await response.json();
-						console.log('🔍 Response data:', data);
-
-						if (data.success && data.data) {
-							const platformCats = data.data.filter(
-								(cat) => cat.source === 'platform'
-							);
-							alert(
-								`SUCCESS: Found ${platformCats.length} platform categories!`
-							);
-						} else {
-							alert(
-								`API call succeeded but unexpected format: ${JSON.stringify(
-									data
-								)}`
-							);
-						}
-					} catch (error) {
-						console.error('🔍 Direct API test failed:', error);
-						alert(`FAILED: ${error.message}`);
-					}
-				}}
-				className="bg-red-500 text-white p-2 mb-4">
-				🔍 TEST API DIRECTLY
-			</Button>
 			{/* ✅ Enhanced Vendor Info with Category Stats */}
 			{vendor && (
 				<Card className="border-blue-200 bg-blue-50">
@@ -626,6 +603,7 @@ const AddCategory = () => {
 					</CardContent>
 				</Card>
 			)}
+
 			{/* ✅ Platform Categories Selection Overview */}
 			<Card className="border-green-200 bg-green-50">
 				<CardHeader>
@@ -638,7 +616,8 @@ const AddCategory = () => {
 							variant="outline"
 							size="sm"
 							onClick={() => setIsSelectionDialogOpen(true)}
-							className="text-green-700 border-green-300 hover:bg-green-100">
+							className="text-green-700 border-green-300 hover:bg-green-100"
+							disabled={isLoading}>
 							<Settings className="w-4 h-4 mr-2" />
 							Manage Selection
 						</Button>
@@ -725,6 +704,7 @@ const AddCategory = () => {
 					</div>
 				</CardContent>
 			</Card>
+
 			{/* ✅ Enhanced Vendor Categories Section */}
 			<Card>
 				<CardHeader>
@@ -736,9 +716,18 @@ const AddCategory = () => {
 						<Button
 							variant="outline"
 							size="sm"
-							onClick={() => setIsDialogOpen(true)}>
+							onClick={() => setIsDialogOpen(true)}
+							disabled={isLoading}>
 							<Plus className="w-4 h-4 mr-2" />
 							Add Custom Category
+						</Button>
+						<Button
+							onClick={() => {
+								refetchCategories();
+								console.log('🔄 Force refreshing categories...');
+							}}
+							variant="outline">
+							Force Refresh Categories
 						</Button>
 					</CardTitle>
 				</CardHeader>
@@ -818,7 +807,7 @@ const AddCategory = () => {
 												variant="outline"
 												size="sm"
 												onClick={() => handleEditCategory(category)}
-												disabled={category.source !== 'vendor'}>
+												disabled={category.source !== 'vendor' || isLoading}>
 												<Edit className="w-3 h-3 mr-1" />
 												Edit
 											</Button>
@@ -828,7 +817,7 @@ const AddCategory = () => {
 												onClick={() =>
 													handleDeleteCategory(category._id || category.id)
 												}
-												disabled={category.source !== 'vendor'}
+												disabled={category.source !== 'vendor' || isLoading}
 												className="text-red-600 hover:text-red-700 hover:border-red-300">
 												<Trash2 className="w-3 h-3 mr-1" />
 												Delete
@@ -852,11 +841,14 @@ const AddCategory = () => {
 							<div className="flex justify-center gap-3">
 								<Button
 									variant="outline"
-									onClick={() => setIsSelectionDialogOpen(true)}>
+									onClick={() => setIsSelectionDialogOpen(true)}
+									disabled={isLoading}>
 									<Globe className="w-5 h-5 mr-2" />
 									Select Platform Categories
 								</Button>
-								<Button onClick={() => setIsDialogOpen(true)}>
+								<Button
+									onClick={() => setIsDialogOpen(true)}
+									disabled={isLoading}>
 									<Plus className="w-5 h-5 mr-2" />
 									Create Custom Category
 								</Button>
@@ -865,7 +857,8 @@ const AddCategory = () => {
 					)}
 				</CardContent>
 			</Card>
-			{/* ✅ NEW: Platform Category Selection Dialog */}
+
+			{/* ✅ Platform Category Selection Dialog */}
 			<Dialog
 				open={isSelectionDialogOpen}
 				onOpenChange={setIsSelectionDialogOpen}>
@@ -962,13 +955,13 @@ const AddCategory = () => {
 						<Button
 							variant="outline"
 							onClick={handleCloseSelectionDialog}
-							disabled={loadingSelection}>
+							disabled={updatingSelection}>
 							Cancel
 						</Button>
 						<Button
 							onClick={handleSaveCategorySelection}
-							disabled={loadingSelection}>
-							{loadingSelection ? (
+							disabled={updatingSelection}>
+							{updatingSelection ? (
 								<>
 									<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
 									Saving...
@@ -980,7 +973,8 @@ const AddCategory = () => {
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-			{/* ✅ Enhanced Add/Edit Category Dialog */}
+
+			{/* ✅ Add/Edit Category Dialog */}
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
 					<DialogHeader>
@@ -1164,11 +1158,13 @@ const AddCategory = () => {
 						<Button
 							variant="outline"
 							onClick={handleCloseDialog}
-							disabled={submitting}>
+							disabled={creatingCategory || updatingCategory}>
 							Cancel
 						</Button>
-						<Button onClick={handleSubmitCategory} disabled={submitting}>
-							{submitting ? (
+						<Button
+							onClick={handleSubmitCategory}
+							disabled={creatingCategory || updatingCategory}>
+							{creatingCategory || updatingCategory ? (
 								<>
 									<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
 									{isEditMode ? 'Updating...' : 'Creating...'}

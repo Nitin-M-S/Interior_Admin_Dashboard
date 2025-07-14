@@ -15,40 +15,224 @@ import {
 	Star,
 	TrendingUp,
 	Users,
+	X,
 } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 // Redux API imports
 import {
 	useGetAnalyticsDataQuery,
+	useGetCategoryBreakdownQuery,
 	useGetMyProductsQuery,
 	useGetMyReviewsQuery,
 	useGetVendorAvailableCategoriesQuery,
+	useGetVendorDashboardQuery,
 	useGetVendorProfileQuery,
 } from '../store/api';
+
+const VendorCategoryStats = ({ categoryStats, onViewDetails }) => {
+	return (
+		<Card className="border-0 shadow-sm">
+			<CardHeader className="pb-3">
+				<div className="flex items-center justify-between">
+					<CardTitle className="text-lg font-semibold">
+						Category Overview
+					</CardTitle>
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={onViewDetails}
+						className="text-blue-600 hover:text-blue-700">
+						View Details
+						<ArrowUpRight className="w-4 h-4 ml-1" />
+					</Button>
+				</div>
+			</CardHeader>
+			<CardContent>
+				<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+					<div className="text-center p-4 bg-blue-50 rounded-lg">
+						<div className="text-2xl font-bold text-blue-600 mb-1">
+							{categoryStats.generalCategoriesCount}
+						</div>
+						<div className="text-sm text-gray-600">Platform Categories</div>
+						<div className="text-xs text-gray-500 mt-1">
+							Registered in general categories
+						</div>
+					</div>
+
+					<div className="text-center p-4 bg-green-50 rounded-lg">
+						<div className="text-2xl font-bold text-green-600 mb-1">
+							{categoryStats.customCategoriesCount}
+						</div>
+						<div className="text-sm text-gray-600">Custom Categories</div>
+						<div className="text-xs text-gray-500 mt-1">
+							Your personalized categories
+						</div>
+					</div>
+
+					<div className="text-center p-4 bg-purple-50 rounded-lg">
+						<div className="text-2xl font-bold text-purple-600 mb-1">
+							{categoryStats.totalCategories}
+						</div>
+						<div className="text-sm text-gray-600">Total Categories</div>
+						<div className="text-xs text-gray-500 mt-1">
+							All available categories
+						</div>
+					</div>
+				</div>
+			</CardContent>
+		</Card>
+	);
+};
+
+// Category Details Modal (same as before)
+const CategoryDetailsModal = ({ onClose }) => {
+	const { data: categoryData, isLoading } = useGetCategoryBreakdownQuery();
+
+	if (isLoading) {
+		return (
+			<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+				<div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+					<div className="text-center">
+						<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+						<p className="text-gray-600">Loading categories...</p>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
+	const { summary, categories } = categoryData?.data || {
+		summary: {},
+		categories: { registered: [], custom: [] },
+	};
+
+	return (
+		<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+			<div className="bg-white rounded-lg max-w-4xl w-full mx-4 max-h-[90vh] overflow-hidden">
+				<div className="flex items-center justify-between p-6 border-b">
+					<h2 className="text-xl font-semibold">Category Breakdown</h2>
+					<Button variant="ghost" size="sm" onClick={onClose} className="p-2">
+						<X className="w-4 h-4" />
+					</Button>
+				</div>
+
+				<div className="p-6 overflow-y-auto max-h-[calc(90vh-80px)]">
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+						<div>
+							<h3 className="text-lg font-semibold mb-4 flex items-center">
+								<Palette className="w-5 h-5 mr-2 text-blue-600" />
+								Platform Categories ({summary.registeredGeneral || 0})
+							</h3>
+							<div className="space-y-3">
+								{categories.registered?.length > 0 ? (
+									categories.registered.map((category) => (
+										<div
+											key={category._id}
+											className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+											<div>
+												<span className="font-medium text-gray-900">
+													{category.title}
+												</span>
+												<p className="text-sm text-gray-600">
+													{category.description}
+												</p>
+											</div>
+											<div className="text-right">
+												<span className="text-sm font-medium text-blue-600">
+													{category.productCount || 0} products
+												</span>
+											</div>
+										</div>
+									))
+								) : (
+									<div className="text-center py-8">
+										<Palette className="w-12 w-12 text-gray-400 mx-auto mb-3" />
+										<p className="text-gray-500">
+											No platform categories registered
+										</p>
+									</div>
+								)}
+							</div>
+						</div>
+
+						<div>
+							<h3 className="text-lg font-semibold mb-4 flex items-center">
+								<Plus className="w-5 h-5 mr-2 text-green-600" />
+								Custom Categories ({summary.customCategories || 0})
+							</h3>
+							<div className="space-y-3">
+								{categories.custom?.length > 0 ? (
+									categories.custom.map((category) => (
+										<div
+											key={category._id}
+											className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+											<div>
+												<span className="font-medium text-gray-900">
+													{category.title}
+												</span>
+												<p className="text-sm text-gray-600">
+													{category.description}
+												</p>
+												<Badge variant="secondary" className="mt-1 text-xs">
+													Custom
+												</Badge>
+											</div>
+											<div className="text-right">
+												<span className="text-sm font-medium text-green-600">
+													{category.productCount || 0} products
+												</span>
+											</div>
+										</div>
+									))
+								) : (
+									<div className="text-center py-8">
+										<Plus className="w-12 w-12 text-gray-400 mx-auto mb-3" />
+										<p className="text-gray-500">
+											No custom categories created
+										</p>
+									</div>
+								)}
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+};
 
 const VendorDashboard = () => {
 	const navigate = useNavigate();
 	const { isAuthenticated } = useSelector((state) => state.auth);
+	const [showCategoryDetails, setShowCategoryDetails] = useState(false);
 
 	// API calls
 	const { data: vendorData } = useGetVendorProfileQuery(undefined, {
 		skip: !isAuthenticated,
 	});
+
+	const { data: dashboardData } = useGetVendorDashboardQuery(undefined, {
+		skip: !isAuthenticated,
+	});
+
 	const { data: productsData } = useGetMyProductsQuery(
 		{ limit: 1000 },
 		{
 			skip: !isAuthenticated,
 		}
 	);
+
+	// ✅ RESTORED: Keep this for category selection and other functionality
 	const { data: categoriesData } = useGetVendorAvailableCategoriesQuery(
 		undefined,
 		{
 			skip: !isAuthenticated,
 		}
 	);
+
 	const { data: reviewsData } = useGetMyReviewsQuery(
 		{ limit: 1000 },
 		{
@@ -66,10 +250,23 @@ const VendorDashboard = () => {
 		() => productsData?.data?.products || [],
 		[productsData]
 	);
+
+	// ✅ RESTORED: Keep for dropdown functionality and category selection
 	const categories = useMemo(
 		() => categoriesData?.data || [],
 		[categoriesData]
 	);
+
+	// ✅ NEW: Get category statistics from dashboard for display
+	const categoryStats = useMemo(() => {
+		const dashboardStats = dashboardData?.data?.stats?.categoryStats;
+		return {
+			generalCategoriesCount: dashboardStats?.generalCategoriesCount || 0,
+			customCategoriesCount: dashboardStats?.customCategoriesCount || 0,
+			totalCategories: dashboardStats?.totalCategories || 0,
+		};
+	}, [dashboardData]);
+
 	const reviews = useMemo(() => {
 		return Array.isArray(reviewsData?.data)
 			? reviewsData.data
@@ -89,7 +286,7 @@ const VendorDashboard = () => {
 	// ✅ Dynamic stats with calculated percentages
 	const stats = useMemo(() => {
 		const totalProducts = products.length;
-		const totalCategories = categories.length;
+		const totalCategories = categoryStats.totalCategories;
 		const totalReviews = reviews.length;
 		const averageRating = vendor?.rating
 			? parseFloat(vendor.rating).toFixed(1)
@@ -139,13 +336,14 @@ const VendorDashboard = () => {
 				bgColor: 'bg-yellow-50',
 			},
 		];
-	}, [products, categories, reviews, vendor, analyticsData]);
+	}, [products, categoryStats, reviews, vendor, analyticsData]);
 
-	// ✅ Recent activities - NO FALLBACK DATA
+	// Rest of your component logic remains exactly the same...
+	// (recent activities, top products, handleQuickAction, etc.)
+
 	const recentActivities = useMemo(() => {
 		const activities = [];
 
-		// Add recent products
 		products.slice(0, 2).forEach((product, index) => {
 			activities.push({
 				id: product._id || `product-${index}`,
@@ -157,7 +355,6 @@ const VendorDashboard = () => {
 			});
 		});
 
-		// Add recent reviews
 		reviews.slice(0, 2).forEach((review, index) => {
 			activities.push({
 				id: review._id || `review-${index}`,
@@ -169,14 +366,12 @@ const VendorDashboard = () => {
 			});
 		});
 
-		// ✅ NO FALLBACK - Return only real activities
 		return activities.slice(0, 4);
 	}, [products, reviews, vendor]);
 
-	// ✅ Top products - NO FALLBACK DATA
 	const topProducts = useMemo(() => {
 		if (products.length === 0) {
-			return []; // ✅ Return empty array instead of fake data
+			return [];
 		}
 
 		return products
@@ -243,32 +438,6 @@ const VendorDashboard = () => {
 				</div>
 			</div>
 
-			{/* ✅ Show notification if no products */}
-			{products.length === 0 && (
-				<Card className="border-orange-200 bg-orange-50">
-					<CardContent className="p-6">
-						<div className="flex items-center space-x-4">
-							<AlertCircle className="h-8 w-8 text-orange-600" />
-							<div>
-								<h3 className="text-lg font-semibold text-orange-900">
-									No Products Found
-								</h3>
-								<p className="text-orange-700 mt-1">
-									You haven't added any products yet. Start by adding your first
-									design to showcase your work.
-								</p>
-								<Button
-									className="mt-3"
-									onClick={() => handleQuickAction('add-design')}>
-									<Plus className="w-4 h-4 mr-2" />
-									Add Your First Product
-								</Button>
-							</div>
-						</div>
-					</CardContent>
-				</Card>
-			)}
-
 			{/* Stats Cards */}
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
 				{stats.map((stat, index) => (
@@ -282,7 +451,6 @@ const VendorDashboard = () => {
 									<p className="text-2xl font-bold text-gray-900 mt-1">
 										{stat.value}
 									</p>
-									{/* ✅ Only show percentage if it's meaningful */}
 									{stat.change !== '0' && stat.change !== '+0' && (
 										<p className="text-sm text-green-600 mt-1 flex items-center">
 											<TrendingUp className="w-3 h-3 mr-1" />
@@ -299,7 +467,13 @@ const VendorDashboard = () => {
 				))}
 			</div>
 
-			{/* Main Content Grid */}
+			{/* ✅ Category Statistics */}
+			<VendorCategoryStats
+				categoryStats={categoryStats}
+				onViewDetails={() => setShowCategoryDetails(true)}
+			/>
+
+			{/* Main Content Grid - Your existing content */}
 			<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 				{/* Recent Activities */}
 				<Card className="lg:col-span-2">
@@ -315,7 +489,6 @@ const VendorDashboard = () => {
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
-						{/* ✅ Show message if no activities */}
 						{recentActivities.length === 0 ? (
 							<div className="text-center py-12">
 								<Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -376,7 +549,6 @@ const VendorDashboard = () => {
 						<CardTitle>Top Products</CardTitle>
 					</CardHeader>
 					<CardContent>
-						{/* ✅ Show message if no products */}
 						{topProducts.length === 0 ? (
 							<div className="text-center py-8">
 								<Star className="h-8 w-8 text-gray-400 mx-auto mb-3" />
@@ -483,6 +655,11 @@ const VendorDashboard = () => {
 					</div>
 				</CardContent>
 			</Card>
+
+			{/* Category Details Modal */}
+			{showCategoryDetails && (
+				<CategoryDetailsModal onClose={() => setShowCategoryDetails(false)} />
+			)}
 		</div>
 	);
 };

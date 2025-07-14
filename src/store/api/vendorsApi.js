@@ -153,6 +153,10 @@ export const vendorsApi = createApi({
 			query: (period = 'month') => `/vendors/performance?period=${period}`,
 			providesTags: ['VendorAnalytics'],
 		}),
+		getCategoryBreakdown: builder.query({
+			query: () => '/categories/breakdown',
+			providesTags: ['VendorCategories'],
+		}),
 	}),
 });
 
@@ -169,4 +173,5 @@ export const {
 	useValidateVendorSessionQuery,
 	useGetVendorPlanQuery,
 	useGetAnalyticsDataQuery,
+	useGetCategoryBreakdownQuery,
 } = vendorsApi;

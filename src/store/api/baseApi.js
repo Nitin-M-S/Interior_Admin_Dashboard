@@ -1,5 +1,14 @@
 // store/api/baseApi.js
+
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import {
+	createUserWithEmailAndPassword,
+	signInWithEmailAndPassword,
+	signInWithPopup,
+	signOut,
+} from 'firebase/auth';
+import { auth, googleProvider } from '../../firebase/config';
+import { loginSuccess, logout as logoutAction } from '../slices/authSlice';
 
 // Rate limiting queue implementation
 class RequestQueue {
@@ -29,13 +38,11 @@ class RequestQueue {
 
 	async processQueue() {
 		if (this.processing || this.queue.length === 0) return;
-
 		this.processing = true;
 		while (this.queue.length > 0) {
 			const request = this.queue.shift();
 			const now = Date.now();
 			const timeSinceLastRequest = now - this.lastRequestTime;
-
 			if (timeSinceLastRequest < this.minDelay) {
 				await new Promise((resolve) =>
 					setTimeout(resolve, this.minDelay - timeSinceLastRequest)
@@ -69,16 +76,13 @@ const requestQueue = new RequestQueue();
 export const getCloudinaryUrl = (publicId, options = {}) => {
 	if (!publicId) return null;
 	if (publicId.startsWith('http')) return publicId;
-
 	const CLOUDINARY_CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 	const CLOUDINARY_BASE_URL =
 		import.meta.env.VITE_CLOUDINARY_BASE_URL || 'https://res.cloudinary.com';
-
 	if (!CLOUDINARY_CLOUD_NAME) {
 		console.warn('Cloudinary cloud name not configured');
 		return '/placeholder-image.jpg';
 	}
-
 	const defaultTransforms = 'w_800,h_600,c_fill,q_auto,f_auto';
 	const customTransforms = options.transforms || defaultTransforms;
 	return `${CLOUDINARY_BASE_URL}/${CLOUDINARY_CLOUD_NAME}/image/upload/${customTransforms}/${publicId}`;
@@ -99,25 +103,21 @@ const baseQuery = fetchBaseQuery({
 // Enhanced base query with retry logic
 const baseQueryWithRetry = async (args, api, extraOptions) => {
 	const requestFn = () => baseQuery(args, api, extraOptions);
-
 	try {
 		const result = await requestQueue.addRequest(
 			requestFn,
 			extraOptions?.priority || 0
 		);
-
 		// Handle authentication errors
 		if (result.error?.status === 401) {
 			console.error('Authentication failed - clearing invalid token');
 			localStorage.removeItem('token');
 			localStorage.removeItem('user');
 			localStorage.removeItem('vendorData');
-
 			if (!window.location.pathname.includes('/login')) {
 				window.location.href = '/login';
 			}
 		}
-
 		return result;
 	} catch (error) {
 		return { error: { status: 'FETCH_ERROR', error: error.message } };
@@ -163,7 +163,7 @@ export const processVendorsWithImages = (vendors) => {
 	}));
 };
 
-// ✅ CREATE BASE API USING createApi
+// ✅ SINGLE API SLICE WITH ALL ENDPOINTS
 export const baseApi = createApi({
 	reducerPath: 'baseApi',
 	baseQuery: baseQueryWithRetry,
@@ -172,16 +172,834 @@ export const baseApi = createApi({
 		'User',
 		'Vendor',
 		'VendorProfile',
+		'VendorDashboard',
+		'VendorAnalytics',
 		'Product',
 		'MyProduct',
+		'TopProduct',
+		'ProductAnalytics',
 		'Category',
 		'VendorCategory',
+		'SelectedCategory',
 		'Message',
+		'MessageStats',
+		'UnreadCount',
 		'Review',
-		'Dashboard',
-		'Analytics',
+		'ReviewStats',
 	],
-	endpoints: () => ({}),
+	endpoints: (builder) => ({
+		// ============= AUTH ENDPOINTS =============
+		registerWithEmail: builder.mutation({
+			queryFn: async (userData, { dispatch }) => {
+				try {
+					const userCredential = await createUserWithEmailAndPassword(
+						auth,
+						userData.email,
+						userData.password
+					);
+					const firebaseToken = await userCredential.user.getIdToken();
+					const response = await fetch(
+						`${import.meta.env.VITE_API_BASE_URL}/auth/register`,
+						{
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+							},
+							body: JSON.stringify({
+								...userData,
+								firebaseToken,
+								role: 'vendor',
+								authProvider: 'email',
+							}),
+						}
+					);
+					const data = await response.json();
+					if (data.success) {
+						localStorage.setItem('token', data.token);
+						localStorage.setItem('user', JSON.stringify(data.user));
+						dispatch(
+							loginSuccess({
+								user: data.user,
+								vendor: data.vendor,
+								token: data.token,
+							})
+						);
+					}
+					return { data };
+				} catch (error) {
+					return {
+						error: {
+							status: 'CUSTOM_ERROR',
+							data: { message: error.message },
+						},
+					};
+				}
+			},
+			invalidatesTags: ['Auth'],
+		}),
+
+		loginWithEmail: builder.mutation({
+			queryFn: async (credentials, { dispatch }) => {
+				try {
+					const userCredential = await signInWithEmailAndPassword(
+						auth,
+						credentials.email,
+						credentials.password
+					);
+					const firebaseToken = await userCredential.user.getIdToken();
+					const response = await fetch(
+						`${import.meta.env.VITE_API_BASE_URL}/auth/login`,
+						{
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+							},
+							body: JSON.stringify({
+								email: credentials.email,
+								firebaseToken,
+							}),
+						}
+					);
+					const data = await response.json();
+					if (data.success) {
+						localStorage.setItem('token', data.token);
+						localStorage.setItem('user', JSON.stringify(data.user));
+						dispatch(
+							loginSuccess({
+								user: data.user,
+								vendor: data.vendor,
+								token: data.token,
+							})
+						);
+					}
+					return { data };
+				} catch (error) {
+					return {
+						error: {
+							status: 'CUSTOM_ERROR',
+							data: { message: error.message },
+						},
+					};
+				}
+			},
+			invalidatesTags: ['Auth'],
+		}),
+
+		registerWithGoogle: builder.mutation({
+			queryFn: async (_, { dispatch }) => {
+				try {
+					const result = await signInWithPopup(auth, googleProvider);
+					const firebaseToken = await result.user.getIdToken();
+					const response = await fetch(
+						`${import.meta.env.VITE_API_BASE_URL}/auth/register`,
+						{
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+							},
+							body: JSON.stringify({
+								name: result.user.displayName || 'Google User',
+								email: result.user.email,
+								phone: null,
+								firebaseToken,
+								role: 'vendor',
+								authProvider: 'google',
+							}),
+						}
+					);
+					const data = await response.json();
+					if (data.success) {
+						localStorage.setItem('token', data.token);
+						localStorage.setItem('user', JSON.stringify(data.user));
+						dispatch(
+							loginSuccess({
+								user: data.user,
+								vendor: data.vendor,
+								token: data.token,
+							})
+						);
+					}
+					return { data };
+				} catch (error) {
+					return {
+						error: {
+							status: 'CUSTOM_ERROR',
+							data: { message: error.message },
+						},
+					};
+				}
+			},
+			invalidatesTags: ['Auth'],
+		}),
+
+		loginWithGoogle: builder.mutation({
+			queryFn: async (_, { dispatch }) => {
+				try {
+					const result = await signInWithPopup(auth, googleProvider);
+					const firebaseToken = await result.user.getIdToken();
+					const response = await fetch(
+						`${import.meta.env.VITE_API_BASE_URL}/auth/login`,
+						{
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+							},
+							body: JSON.stringify({
+								email: result.user.email,
+								firebaseToken,
+							}),
+						}
+					);
+					const data = await response.json();
+					if (data.success) {
+						localStorage.setItem('token', data.token);
+						localStorage.setItem('user', JSON.stringify(data.user));
+						dispatch(
+							loginSuccess({
+								user: data.user,
+								vendor: data.vendor,
+								token: data.token,
+							})
+						);
+					}
+					return { data };
+				} catch (error) {
+					return {
+						error: {
+							status: 'CUSTOM_ERROR',
+							data: { message: error.message },
+						},
+					};
+				}
+			},
+			invalidatesTags: ['Auth'],
+		}),
+
+		logout: builder.mutation({
+			queryFn: async (_, { dispatch }) => {
+				try {
+					await signOut(auth);
+					localStorage.removeItem('token');
+					localStorage.removeItem('user');
+					localStorage.removeItem('vendorData');
+					dispatch(logoutAction());
+					return { data: { success: true } };
+				} catch (error) {
+					return {
+						error: {
+							status: 'CUSTOM_ERROR',
+							data: { message: error.message },
+						},
+					};
+				}
+			},
+			invalidatesTags: ['Auth'],
+		}),
+
+		validateSession: builder.query({
+			query: () => '/auth/validate',
+			providesTags: ['Auth'],
+		}),
+
+		// ============= VENDOR ENDPOINTS =============
+		getAllVendors: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/vendors${
+					queryParams.toString() ? '?' + queryParams.toString() : ''
+				}`;
+			},
+			transformResponse: (response) => {
+				if (response.data?.vendors) {
+					response.data.vendors = processVendorsWithImages(
+						response.data.vendors
+					);
+				}
+				return response;
+			},
+			providesTags: ['Vendor'],
+		}),
+
+		getVendorById: builder.query({
+			query: (id) => `/vendors/${id}`,
+			transformResponse: (response) => {
+				if (response.data?.vendor) {
+					const processedVendors = processVendorsWithImages([
+						response.data.vendor,
+					]);
+					response.data.vendor = processedVendors[0];
+				}
+				return response;
+			},
+			providesTags: (result, error, id) => [{ type: 'Vendor', id }],
+		}),
+
+		getVendorProfile: builder.query({
+			query: () => '/vendors/profile',
+			transformResponse: (response) => {
+				if (response.data?.vendor) {
+					const processedVendors = processVendorsWithImages([
+						response.data.vendor,
+					]);
+					response.data.vendor = processedVendors[0];
+				}
+				return response;
+			},
+			providesTags: ['VendorProfile'],
+		}),
+
+		updateVendorProfile: builder.mutation({
+			query: ({ profileData, images = {} }) => {
+				const formData = new FormData();
+				Object.entries(profileData).forEach(([key, value]) => {
+					if (value !== null && value !== undefined) {
+						formData.append(key, value);
+					}
+				});
+				if (images.profileImage)
+					formData.append('profileImage', images.profileImage);
+				if (images.coverImage) formData.append('coverImage', images.coverImage);
+				if (images.portfolio?.length > 0) {
+					Array.from(images.portfolio).forEach((img) => {
+						formData.append('portfolio', img);
+					});
+				}
+				return {
+					url: '/vendors/profile',
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['VendorProfile', 'Vendor'],
+		}),
+
+		getVendorDashboard: builder.query({
+			query: (period = 'month') => `/vendors/dashboard?period=${period}`,
+			providesTags: ['VendorDashboard'],
+		}),
+
+		getVendorAnalytics: builder.query({
+			query: (period = 'month') => `/vendors/performance?period=${period}`,
+			providesTags: ['VendorAnalytics'],
+		}),
+
+		searchVendors: builder.query({
+			query: (searchParams) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(searchParams).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/vendors?${queryParams.toString()}`;
+			},
+			transformResponse: (response) => {
+				if (response.data?.vendors) {
+					response.data.vendors = processVendorsWithImages(
+						response.data.vendors
+					);
+				}
+				return response;
+			},
+			providesTags: ['Vendor'],
+		}),
+
+		getRecentActivities: builder.query({
+			query: (limit = 20) => `/vendors/recent-activities?limit=${limit}`,
+			providesTags: ['VendorDashboard'],
+		}),
+
+		getPerformanceMetrics: builder.query({
+			query: (period = 'month') => `/vendors/performance?period=${period}`,
+			providesTags: ['VendorAnalytics'],
+		}),
+
+		validateVendorSession: builder.query({
+			query: () => '/vendors/validate-session',
+			providesTags: ['VendorProfile'],
+		}),
+
+		getVendorPlan: builder.query({
+			query: () => '/vendors/plan',
+			providesTags: ['VendorProfile'],
+		}),
+
+		getAnalyticsData: builder.query({
+			query: (period = 'month') => `/vendors/performance?period=${period}`,
+			providesTags: ['VendorAnalytics'],
+		}),
+
+		getCategoryBreakdown: builder.query({
+			query: () => '/categories/breakdown',
+			providesTags: ['VendorCategory'],
+		}),
+
+		// ============= CATEGORY ENDPOINTS =============
+		getAllCategories: builder.query({
+			query: (type = null) => `/categories${type ? `?type=${type}` : ''}`,
+			providesTags: ['Category'],
+		}),
+
+		getCategoryById: builder.query({
+			query: (id) => `/categories/${id}`,
+			providesTags: (result, error, id) => [{ type: 'Category', id }],
+		}),
+
+		getCategoryStats: builder.query({
+			query: () => '/categories/stats',
+			providesTags: ['Category'],
+		}),
+
+		getVendorAvailableCategories: builder.query({
+			query: () => '/categories/vendor/available',
+			providesTags: ['VendorCategory'],
+		}),
+
+		getVendorSelectedCategories: builder.query({
+			query: () => '/categories/vendor/selected',
+			providesTags: ['SelectedCategory'],
+		}),
+
+		updateVendorSelectedCategories: builder.mutation({
+			query: (payload) => ({
+				url: '/categories/vendor/selected',
+				method: 'PUT',
+				body: payload,
+			}),
+			invalidatesTags: [
+				'SelectedCategory',
+				'VendorCategory',
+				'VendorDashboard',
+				'VendorProfile',
+			],
+		}),
+
+		createVendorCategory: builder.mutation({
+			query: ({ categoryData, image }) => {
+				const formData = new FormData();
+				formData.append('title', categoryData.title);
+				formData.append('description', categoryData.description);
+				formData.append('type', categoryData.type);
+				formData.append('isActive', categoryData.isActive);
+				if (categoryData.metadata) {
+					formData.append('metadata', JSON.stringify(categoryData.metadata));
+				}
+				if (image) {
+					formData.append('image', image);
+				}
+				return {
+					url: '/categories/vendor/create',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
+		}),
+
+		updateVendorCategory: builder.mutation({
+			query: ({ categoryId, categoryData, image }) => {
+				const formData = new FormData();
+				formData.append('title', categoryData.title);
+				formData.append('description', categoryData.description);
+				formData.append('type', categoryData.type);
+				formData.append('isActive', categoryData.isActive);
+				if (categoryData.metadata) {
+					formData.append('metadata', JSON.stringify(categoryData.metadata));
+				}
+				if (image) {
+					formData.append('image', image);
+				}
+				return {
+					url: `/categories/vendor/${categoryId}`,
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
+		}),
+
+		deleteVendorCategory: builder.mutation({
+			query: (categoryId) => ({
+				url: `/categories/vendor/${categoryId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
+		}),
+
+		getParentCategories: builder.query({
+			query: () => '/categories/util/dropdown?parentOnly=true',
+			providesTags: ['Category'],
+		}),
+
+		getMyCategoriesWithStats: builder.query({
+			query: () => '/categories/vendor/available',
+			transformResponse: (response) => {
+				if (response.success && response.data) {
+					const categoriesWithStats = response.data.map((category) => ({
+						...category,
+						productCount: category.products?.length || 0,
+						isActive: category.isActive !== false,
+						createdDate: category.createdAt
+							? new Date(category.createdAt).toLocaleDateString()
+							: 'N/A',
+					}));
+					return {
+						...response,
+						data: categoriesWithStats,
+						stats: {
+							total: categoriesWithStats.length,
+							platform: categoriesWithStats.filter(
+								(cat) => cat.source === 'platform'
+							).length,
+							vendor: categoriesWithStats.filter(
+								(cat) => cat.source === 'vendor'
+							).length,
+							active: categoriesWithStats.filter((cat) => cat.isActive).length,
+							inactive: categoriesWithStats.filter((cat) => !cat.isActive)
+								.length,
+						},
+					};
+				}
+				return response;
+			},
+			providesTags: ['VendorCategory'],
+		}),
+
+		// ============= PRODUCT ENDPOINTS =============
+		getMyProducts: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/products/vendor/my-products?${queryParams.toString()}`;
+			},
+			transformResponse: (response) => {
+				if (response.data?.products) {
+					response.data.products = processProductsWithImages(
+						response.data.products
+					);
+				}
+				return response;
+			},
+			providesTags: ['MyProduct'],
+		}),
+
+		getMyTopProducts: builder.query({
+			query: ({ metric = 'views', limit = 10 }) =>
+				`/products/vendor/top-products?metric=${metric}&limit=${limit}`,
+			transformResponse: (response) => {
+				if (response.data?.products) {
+					response.data.products = processProductsWithImages(
+						response.data.products
+					);
+				}
+				return response;
+			},
+			providesTags: ['TopProduct'],
+		}),
+
+		getAllProducts: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/products${
+					queryParams.toString() ? '?' + queryParams.toString() : ''
+				}`;
+			},
+			transformResponse: (response) => {
+				if (response.data?.products) {
+					response.data.products = processProductsWithImages(
+						response.data.products
+					);
+				}
+				return response;
+			},
+			providesTags: ['Product'],
+		}),
+
+		getProductById: builder.query({
+			query: (id) => `/products/${id}`,
+			transformResponse: (response) => {
+				if (response.data?.product) {
+					const processedProducts = processProductsWithImages([
+						response.data.product,
+					]);
+					response.data.product = processedProducts[0];
+				}
+				return response;
+			},
+			providesTags: (result, error, id) => [{ type: 'Product', id }],
+		}),
+
+		createProduct: builder.mutation({
+			query: ({ productData, images = {} }) => {
+				const formData = new FormData();
+				Object.entries(productData).forEach(([key, value]) => {
+					if (value !== null && value !== undefined) {
+						formData.append(key, value);
+					}
+				});
+				if (images.thumbnail) formData.append('thumbnail', images.thumbnail);
+				if (images.gallery?.length > 0) {
+					Array.from(images.gallery).forEach((img) => {
+						formData.append('gallery', img);
+					});
+				}
+				return {
+					url: '/products',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['MyProduct', 'Product'],
+		}),
+
+		updateProduct: builder.mutation({
+			query: ({ productId, productData, images = {} }) => {
+				const formData = new FormData();
+				Object.entries(productData).forEach(([key, value]) => {
+					if (value !== null && value !== undefined) {
+						formData.append(key, value);
+					}
+				});
+				if (images.thumbnail) formData.append('thumbnail', images.thumbnail);
+				if (images.gallery?.length > 0) {
+					Array.from(images.gallery).forEach((img) => {
+						formData.append('gallery', img);
+					});
+				}
+				if (images.removeImages?.length > 0) {
+					formData.append('removeImages', JSON.stringify(images.removeImages));
+				}
+				return {
+					url: `/products/${productId}`,
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['MyProduct', 'Product'],
+		}),
+
+		toggleProductStatus: builder.mutation({
+			query: ({ productId, isActive }) => ({
+				url: `/products/${productId}/toggle-status`,
+				method: 'PATCH',
+				body: { isActive },
+			}),
+			invalidatesTags: ['MyProduct', 'Product'],
+		}),
+
+		deleteProduct: builder.mutation({
+			query: (productId) => ({
+				url: `/products/${productId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['MyProduct', 'Product'],
+		}),
+
+		getProductAnalytics: builder.query({
+			query: ({ productId, period = 'month' }) =>
+				`/products/${productId}/analytics?period=${period}`,
+			providesTags: ['ProductAnalytics'],
+		}),
+
+		bulkUpdateProducts: builder.mutation({
+			query: ({ productIds, updateData }) => ({
+				url: '/products/bulk-update',
+				method: 'PUT',
+				body: { productIds, updateData },
+			}),
+			invalidatesTags: ['MyProduct', 'Product'],
+		}),
+
+		getVendorDashboardStats: builder.query({
+			query: () => '/products/vendor/dashboard-stats',
+			providesTags: ['ProductAnalytics'],
+		}),
+
+		// ============= MESSAGE ENDPOINTS =============
+		sendMessage: builder.mutation({
+			query: (messageData) => ({
+				url: '/messages',
+				method: 'POST',
+				body: messageData,
+			}),
+			invalidatesTags: ['Message', 'MessageStats', 'UnreadCount'],
+		}),
+
+		getMyMessages: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/messages/vendor/messages?${queryParams.toString()}`;
+			},
+			providesTags: ['Message'],
+		}),
+
+		getUserMessages: builder.query({
+			query: ({ page = 1, limit = 10 }) =>
+				`/messages/my-messages?page=${page}&limit=${limit}`,
+			providesTags: ['Message'],
+		}),
+
+		getVendorMessages: builder.query({
+			query: ({ page = 1, limit = 10, status = null }) => {
+				const queryParams = new URLSearchParams();
+				queryParams.append('page', page);
+				queryParams.append('limit', limit);
+				if (status) queryParams.append('status', status);
+				return `/messages/vendor/messages?${queryParams.toString()}`;
+			},
+			providesTags: ['Message'],
+		}),
+
+		getMessageStats: builder.query({
+			query: () => '/messages/vendor/stats',
+			providesTags: ['MessageStats'],
+		}),
+
+		getUnreadCount: builder.query({
+			query: () => '/messages/vendor/unread-count',
+			providesTags: ['UnreadCount'],
+		}),
+
+		markMessageAsRead: builder.mutation({
+			query: (messageId) => ({
+				url: `/messages/${messageId}/read`,
+				method: 'PATCH',
+			}),
+			invalidatesTags: ['Message', 'MessageStats', 'UnreadCount'],
+		}),
+
+		markMultipleAsRead: builder.mutation({
+			query: (messageIds) => ({
+				url: '/messages/bulk-mark-read',
+				method: 'PATCH',
+				body: { messageIds },
+			}),
+			invalidatesTags: ['Message', 'MessageStats', 'UnreadCount'],
+		}),
+
+		replyToMessage: builder.mutation({
+			query: ({ messageId, replyMessage }) => ({
+				url: `/messages/${messageId}/reply`,
+				method: 'POST',
+				body: { replyMessage },
+			}),
+			invalidatesTags: ['Message', 'MessageStats'],
+		}),
+
+		deleteMessage: builder.mutation({
+			query: (messageId) => ({
+				url: `/messages/${messageId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['Message', 'MessageStats', 'UnreadCount'],
+		}),
+
+		// ============= REVIEW ENDPOINTS =============
+		createReview: builder.mutation({
+			query: ({ reviewData, images = null }) => {
+				const formData = new FormData();
+				Object.entries(reviewData).forEach(([key, value]) => {
+					formData.append(key, value);
+				});
+				if (images?.length > 0) {
+					Array.from(images).forEach((image) => {
+						formData.append('images', image);
+					});
+				}
+				return {
+					url: '/reviews',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['Review', 'ReviewStats'],
+		}),
+
+		getVendorReviews: builder.query({
+			query: ({ vendorId, page = 1, limit = 10 }) =>
+				`/reviews/vendor/${vendorId}?page=${page}&limit=${limit}`,
+			providesTags: ['Review'],
+		}),
+
+		getMyReviews: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/reviews/vendor/my-reviews?${queryParams.toString()}`;
+			},
+			providesTags: ['Review'],
+		}),
+
+		getUserReviews: builder.query({
+			query: () => '/reviews/my-reviews',
+			providesTags: ['Review'],
+		}),
+
+		getReviewStats: builder.query({
+			query: () => '/reviews/vendor/stats',
+			providesTags: ['ReviewStats'],
+		}),
+
+		respondToReview: builder.mutation({
+			query: ({ reviewId, response }) => ({
+				url: `/reviews/${reviewId}/respond`,
+				method: 'POST',
+				body: { response },
+			}),
+			invalidatesTags: ['Review'],
+		}),
+
+		updateReview: builder.mutation({
+			query: ({ reviewId, reviewData, images = null }) => {
+				const formData = new FormData();
+				Object.entries(reviewData).forEach(([key, value]) => {
+					formData.append(key, value);
+				});
+				if (images?.length > 0) {
+					Array.from(images).forEach((image) => {
+						formData.append('images', image);
+					});
+				}
+				return {
+					url: `/reviews/${reviewId}`,
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['Review', 'ReviewStats'],
+		}),
+
+		deleteReview: builder.mutation({
+			query: (reviewId) => ({
+				url: `/reviews/${reviewId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['Review', 'ReviewStats'],
+		}),
+	}),
 });
 
 export { baseQueryWithRetry };

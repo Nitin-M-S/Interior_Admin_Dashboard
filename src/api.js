@@ -9,7 +9,7 @@ import {
 	signInWithPopup,
 	signOut,
 } from 'firebase/auth';
-import ProductDetail from './pages/ProductDetail';
+
 const firebaseConfig = {
 	apiKey: 'AIzaSyCwtyXKdHiKUqx8MWQkTsO4Y3pDIRQyWco',
 	authDomain: 'interiordesign-ee9cf.firebaseapp.com',

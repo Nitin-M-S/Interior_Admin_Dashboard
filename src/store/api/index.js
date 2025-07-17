@@ -1,4 +1,5 @@
-// store/api/index.js
+// store/api/index.js - COMPLETE EXPORT FILE
+
 import {
 	baseApi,
 	baseQueryWithRetry,
@@ -18,17 +19,68 @@ export {
 	processVendorsWithImages,
 };
 
-// Export all hooks from the single baseApi
+// Export ALL hooks from the single baseApi
 export const {
-	// ✅ FIXED: Add ALL auth hooks (both queries and mutations)
+	// ============= AUTH HOOKS =============
 	useValidateSessionQuery,
 	useRegisterWithEmailMutation,
 	useLoginWithEmailMutation,
 	useRegisterWithGoogleMutation,
 	useLoginWithGoogleMutation,
-	useLogoutMutation, // ← This was missing!
+	useLogoutMutation,
+	useGetProfileQuery,
 
-	// Vendor hooks
+	// ============= ADMIN AUTH HOOKS =============
+	useAdminLoginMutation,
+	useAdminLogoutMutation,
+	useAdminValidateSessionQuery,
+
+	// ============= ADMIN DASHBOARD HOOKS =============
+	useGetAdminStatsQuery,
+	useGetDashboardStatsQuery,
+	useGetRecentActivitiesQuery,
+	useGetTopVendorsQuery,
+
+	// ============= ADMIN VENDOR MANAGEMENT HOOKS =============
+	useAdminGetVendorsQuery,
+	useAdminGetCategoriesWithVendorQuery,
+	useAdminGetVendorByIdQuery,
+	useAdminCreateVendorMutation,
+	useAdminUpdateVendorStatusMutation,
+	useAdminGetPendingVendorsQuery,
+	useAdminApproveVendorMutation,
+	useAdminRejectVendorMutation,
+
+	// ============= ADMIN PRODUCT MANAGEMENT HOOKS =============
+	useAdminGetAllProductsQuery,
+	useAdminUpdateProductStatusMutation,
+	useAdminGetProductStatsQuery,
+
+	// ============= ADMIN VENDOR CATEGORY MANAGEMENT HOOKS =============
+	useAdminGetVendorCategoriesQuery,
+	useAdminUpdateVendorCategoriesMutation,
+
+	// ============= ADMIN USER MANAGEMENT HOOKS =============
+	useAdminGetUsersQuery,
+	useAdminGetUserByIdQuery,
+	useAdminUpdateUserStatusMutation,
+	useAdminManageUsersQuery,
+
+	// ============= ADMIN PRODUCT MANAGEMENT HOOKS (CONTINUED) =============
+	useAdminGetProductsQuery,
+	useAdminGetProductByIdQuery,
+	useAdminUpdateProductMutation,
+	useAdminDeleteProductMutation,
+	useAdminGetVendorProductsQuery,
+	useAdminCreateProductForVendorMutation,
+
+	// ============= ADMIN CATEGORY MANAGEMENT HOOKS =============
+	useAdminGetCategoriesQuery,
+	useAdminCreateCategoryMutation,
+	useAdminUpdateCategoryMutation,
+	useAdminDeleteCategoryMutation,
+
+	// ============= VENDOR HOOKS =============
 	useGetAllVendorsQuery,
 	useGetVendorByIdQuery,
 	useGetVendorProfileQuery,
@@ -36,17 +88,18 @@ export const {
 	useGetVendorDashboardQuery,
 	useGetVendorAnalyticsQuery,
 	useSearchVendorsQuery,
-	useGetRecentActivitiesQuery,
 	useGetPerformanceMetricsQuery,
 	useValidateVendorSessionQuery,
 	useGetVendorPlanQuery,
 	useGetAnalyticsDataQuery,
 	useGetCategoryBreakdownQuery,
+	useDebugVendorProfileQuery,
 
-	// Category hooks
+	// ============= CATEGORY HOOKS =============
 	useGetAllCategoriesQuery,
 	useGetCategoryByIdQuery,
 	useGetCategoryStatsQuery,
+	useGetCategoriesForDropdownQuery,
 	useGetVendorAvailableCategoriesQuery,
 	useGetVendorSelectedCategoriesQuery,
 	useUpdateVendorSelectedCategoriesMutation,
@@ -56,7 +109,12 @@ export const {
 	useGetParentCategoriesQuery,
 	useGetMyCategoriesWithStatsQuery,
 
-	// Product hooks
+	// ============= PLATFORM CATEGORY HOOKS =============
+	useCreatePlatformCategoryMutation,
+	useUpdatePlatformCategoryMutation,
+	useDeletePlatformCategoryMutation,
+
+	// ============= PRODUCT HOOKS =============
 	useGetMyProductsQuery,
 	useGetMyTopProductsQuery,
 	useGetAllProductsQuery,
@@ -68,8 +126,19 @@ export const {
 	useGetProductAnalyticsQuery,
 	useBulkUpdateProductsMutation,
 	useGetVendorDashboardStatsQuery,
+	useGetProductCategoriesQuery,
+	useGetCategoriesQuery,
 
-	// Message hooks
+	// ============= USER HOOKS =============
+	useGetUserProfileQuery,
+	useUpdateUserProfileMutation,
+	useAddToFavoritesMutation,
+	useRemoveFromFavoritesMutation,
+	useGetFavoritesQuery,
+	useGetUserDashboardQuery,
+	useDeleteUserAccountMutation,
+
+	// ============= MESSAGE HOOKS =============
 	useSendMessageMutation,
 	useGetMyMessagesQuery,
 	useGetUserMessagesQuery,
@@ -80,26 +149,100 @@ export const {
 	useMarkMultipleAsReadMutation,
 	useReplyToMessageMutation,
 	useDeleteMessageMutation,
+	useGetVendorMessageStatsQuery,
+	useGetVendorUnreadCountQuery,
 
-	// Review hooks
+	// ============= REVIEW HOOKS =============
 	useCreateReviewMutation,
 	useGetVendorReviewsQuery,
+	useGetProductReviewsQuery,
 	useGetMyReviewsQuery,
 	useGetUserReviewsQuery,
 	useGetReviewStatsQuery,
+	useGetMyReviewStatsQuery,
 	useRespondToReviewMutation,
 	useUpdateReviewMutation,
 	useDeleteReviewMutation,
+	useGetPendingReviewsQuery,
+	useApproveReviewMutation,
+	useRejectReviewMutation,
+
+	// ============= ORDER HOOKS =============
+	useCreateOrderMutation,
+
+	// ============= SEARCH HOOKS =============
+	useGlobalSearchQuery,
+	useSearchSuggestionsQuery,
+	useAdvancedSearchQuery,
+	useSearchByLocationQuery,
+	useGetSearchAnalyticsQuery,
+
+	// ============= UPLOAD HOOKS =============
+	useUploadImageMutation,
+	useUploadDocumentMutation,
+	useDeleteFileMutation,
 } = baseApi;
 
-// ✅ FIXED: Update grouped auth hooks to include all auth hooks
+// ============= GROUPED HOOKS FOR BETTER ORGANIZATION =============
+
 export const authHooks = {
 	useValidateSessionQuery,
 	useRegisterWithEmailMutation,
 	useLoginWithEmailMutation,
 	useRegisterWithGoogleMutation,
 	useLoginWithGoogleMutation,
-	useLogoutMutation, // ← Add this here too
+	useLogoutMutation,
+	useGetProfileQuery,
+};
+
+export const adminHooks = {
+	// Admin Auth
+	useAdminLoginMutation,
+	useAdminLogoutMutation,
+	useAdminValidateSessionQuery,
+
+	// Admin Dashboard
+	useGetAdminStatsQuery,
+	useGetDashboardStatsQuery,
+	useGetRecentActivitiesQuery,
+	useGetTopVendorsQuery,
+
+	// Admin Vendor Management
+	useAdminGetVendorsQuery,
+	useAdminGetCategoriesWithVendorQuery,
+	useAdminGetVendorByIdQuery,
+	useAdminCreateVendorMutation,
+	useAdminUpdateVendorStatusMutation,
+	useAdminGetPendingVendorsQuery,
+	useAdminApproveVendorMutation,
+	useAdminRejectVendorMutation,
+
+	// Admin Product Management
+	useAdminGetAllProductsQuery,
+	useAdminUpdateProductStatusMutation,
+	useAdminGetProductStatsQuery,
+	useAdminGetProductsQuery,
+	useAdminGetProductByIdQuery,
+	useAdminUpdateProductMutation,
+	useAdminDeleteProductMutation,
+	useAdminGetVendorProductsQuery,
+	useAdminCreateProductForVendorMutation,
+
+	// Admin Vendor Category Management
+	useAdminGetVendorCategoriesQuery,
+	useAdminUpdateVendorCategoriesMutation,
+
+	// Admin User Management
+	useAdminGetUsersQuery,
+	useAdminGetUserByIdQuery,
+	useAdminUpdateUserStatusMutation,
+	useAdminManageUsersQuery,
+
+	// Admin Category Management
+	useAdminGetCategoriesQuery,
+	useAdminCreateCategoryMutation,
+	useAdminUpdateCategoryMutation,
+	useAdminDeleteCategoryMutation,
 };
 
 export const vendorHooks = {
@@ -110,12 +253,103 @@ export const vendorHooks = {
 	useGetVendorDashboardQuery,
 	useGetVendorAnalyticsQuery,
 	useSearchVendorsQuery,
-	useGetRecentActivitiesQuery,
 	useGetPerformanceMetricsQuery,
 	useValidateVendorSessionQuery,
 	useGetVendorPlanQuery,
 	useGetAnalyticsDataQuery,
 	useGetCategoryBreakdownQuery,
+	useDebugVendorProfileQuery,
 };
 
-// ... rest of your existing code remains the same
+export const categoryHooks = {
+	useGetAllCategoriesQuery,
+	useGetCategoryByIdQuery,
+	useGetCategoryStatsQuery,
+	useGetCategoriesForDropdownQuery,
+	useGetVendorAvailableCategoriesQuery,
+	useGetVendorSelectedCategoriesQuery,
+	useUpdateVendorSelectedCategoriesMutation,
+	useCreateVendorCategoryMutation,
+	useUpdateVendorCategoryMutation,
+	useDeleteVendorCategoryMutation,
+	useGetParentCategoriesQuery,
+	useGetMyCategoriesWithStatsQuery,
+	useCreatePlatformCategoryMutation,
+	useUpdatePlatformCategoryMutation,
+	useDeletePlatformCategoryMutation,
+};
+
+export const productHooks = {
+	useGetMyProductsQuery,
+	useGetMyTopProductsQuery,
+	useGetAllProductsQuery,
+	useGetProductByIdQuery,
+	useCreateProductMutation,
+	useUpdateProductMutation,
+	useToggleProductStatusMutation,
+	useDeleteProductMutation,
+	useGetProductAnalyticsQuery,
+	useBulkUpdateProductsMutation,
+	useGetVendorDashboardStatsQuery,
+	useGetProductCategoriesQuery,
+	useGetCategoriesQuery,
+};
+
+export const userHooks = {
+	useGetUserProfileQuery,
+	useUpdateUserProfileMutation,
+	useAddToFavoritesMutation,
+	useRemoveFromFavoritesMutation,
+	useGetFavoritesQuery,
+	useGetUserDashboardQuery,
+	useDeleteUserAccountMutation,
+};
+
+export const messageHooks = {
+	useSendMessageMutation,
+	useGetMyMessagesQuery,
+	useGetUserMessagesQuery,
+	useGetVendorMessagesQuery,
+	useGetMessageStatsQuery,
+	useGetUnreadCountQuery,
+	useMarkMessageAsReadMutation,
+	useMarkMultipleAsReadMutation,
+	useReplyToMessageMutation,
+	useDeleteMessageMutation,
+	useGetVendorMessageStatsQuery,
+	useGetVendorUnreadCountQuery,
+};
+
+export const reviewHooks = {
+	useCreateReviewMutation,
+	useGetVendorReviewsQuery,
+	useGetProductReviewsQuery,
+	useGetMyReviewsQuery,
+	useGetUserReviewsQuery,
+	useGetReviewStatsQuery,
+	useGetMyReviewStatsQuery,
+	useRespondToReviewMutation,
+	useUpdateReviewMutation,
+	useDeleteReviewMutation,
+	useGetPendingReviewsQuery,
+	useApproveReviewMutation,
+	useRejectReviewMutation,
+};
+
+export const searchHooks = {
+	useGlobalSearchQuery,
+	useSearchSuggestionsQuery,
+	useAdvancedSearchQuery,
+	useSearchByLocationQuery,
+	useGetSearchAnalyticsQuery,
+};
+
+export const uploadHooks = {
+	useUploadImageMutation,
+	useUploadDocumentMutation,
+	useDeleteFileMutation,
+};
+
+export const orderHooks = {
+	useCreateOrderMutation,
+};

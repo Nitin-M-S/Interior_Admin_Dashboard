@@ -1,4 +1,3 @@
-// src/App.jsx - FIXED ErrorBoundary
 import React from 'react';
 import { Provider } from 'react-redux';
 import {
@@ -8,136 +7,96 @@ import {
 	Routes,
 } from 'react-router-dom';
 import AuthGuard from './AuthGuard';
-import VendorLayout from './components/VendorLayout';
-import VendorLogin from './components/VendorLogin';
+import AdminLayout from './components/AdminLayout';
+import AdminLogin from './components/AdminLogin';
 import ProductDetail from './pages/ProductDetail';
 import { store } from './store';
-// Import components
-import AddCategory from './pages/AddCategory';
-import AddProduct from './pages/AddProduct';
-import ListCategories from './pages/ListCategories';
-import ListProducts from './pages/ListProducts';
-import Messages from './pages/Messages';
-import Reviews from './pages/Reviews';
-import VendorDashboard from './pages/VendorDashboard';
-import VendorDetail from './pages/VendorDetail';
-import Views from './pages/Views';
 
-// ✅ FIXED ErrorBoundary
-class ErrorBoundary extends React.Component {
-	constructor(props) {
-		super(props);
-		this.state = { hasError: false, error: null, errorInfo: null };
-	}
+import AdminCategoryManagement from './pages/AdminCategoryManagement';
+import AdminDashboard from './pages/AdminDashboard';
+import AdminListCategories from './pages/AdminListCategories';
+import AdminListProducts from './pages/AdminListProducts';
+import AdminMessages from './pages/AdminMessages';
+import AdminProductManagement from './pages/AdminProductManagement';
+import AdminReviews from './pages/AdminReviews';
+import AdminVendorDetail from './pages/AdminVendorDetail';
+import AdminViews from './pages/AdminViews';
 
-	static getDerivedStateFromError(error) {
-		return { hasError: true, error };
-	}
-
-	componentDidCatch(error, errorInfo) {
-		console.error('ErrorBoundary caught an error:', error, errorInfo);
-		this.setState({
-			error,
-			errorInfo: errorInfo || { componentStack: 'No stack trace available' },
-		});
-	}
-
-	render() {
-		if (this.state.hasError) {
-			return (
-				<div
-					style={{
-						display: 'flex',
-						flexDirection: 'column',
-						alignItems: 'center',
-						justifyContent: 'center',
-						height: '100vh',
-						padding: '20px',
-						textAlign: 'center',
-					}}>
-					<h1>Something went wrong.</h1>
-					<p>Please refresh the page.</p>
-					<button
-						onClick={() => window.location.reload()}
-						style={{
-							marginTop: '20px',
-							padding: '10px 20px',
-							backgroundColor: '#3b82f6',
-							color: 'white',
-							border: 'none',
-							borderRadius: '5px',
-							cursor: 'pointer',
-						}}>
-						Refresh Page
-					</button>
-
-					{/* ✅ FIXED: Safe error display */}
-					<details
-						style={{
-							marginTop: '20px',
-							whiteSpace: 'pre-wrap',
-							maxWidth: '80%',
-						}}>
-						<summary>Error Details</summary>
-						{this.state.error && this.state.error.toString()}
-						<br />
-						{this.state.errorInfo && this.state.errorInfo.componentStack}
-					</details>
-				</div>
-			);
-		}
-
-		return this.props.children;
-	}
-}
+// New admin-specific pages
+import AdminAddVendor from './pages/AdminAddVendor';
+import AdminListVendors from './pages/AdminListVendors';
+import AdminSettings from './pages/AdminSettings';
 
 function App() {
 	return (
 		<Provider store={store}>
-			<ErrorBoundary>
-				<Router>
-					<Routes>
-						{/* Public routes */}
-						<Route path="/login" element={<VendorLogin />} />
+			<Router>
+				<Routes>
+					<Route path="/login" element={<AdminLogin />} />
+					<Route
+						path="/"
+						element={<Navigate to="/admin/dashboard" replace />}
+					/>
 
-						{/* Protected vendor routes */}
-						<Route
-							path="/vendor/*"
-							element={
-								<AuthGuard>
-									<VendorLayout>
-										<Routes>
-											<Route path="dashboard" element={<VendorDashboard />} />
-											<Route path="messages" element={<Messages />} />
-											<Route path="views" element={<Views />} />
-											<Route path="add-category" element={<AddCategory />} />
-											<Route path="add-product" element={<AddProduct />} />
-											<Route
-												path="list-categories"
-												element={<ListCategories />}
-											/>
-											<Route path="/products/:id" element={<ProductDetail />} />
-											<Route path="list-products" element={<ListProducts />} />
-											<Route path="reviews" element={<Reviews />} />
-											<Route path="vendor-detail" element={<VendorDetail />} />
-											<Route
-												path=""
-												element={<Navigate to="dashboard" replace />}
-											/>
-										</Routes>
-									</VendorLayout>
-								</AuthGuard>
-							}
-						/>
+					<Route
+						path="/admin/*"
+						element={
+							<AuthGuard>
+								<AdminLayout>
+									<Routes>
+										<Route path="dashboard" element={<AdminDashboard />} />
+										<Route path="admin-detail" element={<AdminSettings />} />
+										<Route path="views" element={<AdminViews />} />
 
-						{/* Default redirect */}
-						<Route
-							path="/"
-							element={<Navigate to="/vendor/dashboard" replace />}
-						/>
-					</Routes>
-				</Router>
-			</ErrorBoundary>
+										{/* Category & Product Management */}
+										<Route
+											path="category-management"
+											element={<AdminCategoryManagement />}
+										/>
+										<Route
+											path="product-management"
+											element={<AdminProductManagement />}
+										/>
+
+										{/* Vendor Management */}
+										<Route path="list-vendors" element={<AdminListVendors />} />
+										<Route path="add-vendor" element={<AdminAddVendor />} />
+										<Route path="vendor/:id" element={<AdminVendorDetail />} />
+
+										{/* Legacy routes (updated) */}
+										<Route
+											path="add-category"
+											element={<AdminCategoryManagement />}
+										/>
+										<Route
+											path="add-product"
+											element={<AdminProductManagement />}
+										/>
+										<Route
+											path="list-categories"
+											element={<AdminListCategories />}
+										/>
+										<Route
+											path="list-products"
+											element={<AdminListProducts />}
+										/>
+
+										<Route path="reviews" element={<AdminReviews />} />
+										<Route path="messages" element={<AdminMessages />} />
+										<Route path="product/:id" element={<ProductDetail />} />
+									</Routes>
+								</AdminLayout>
+							</AuthGuard>
+						}
+					/>
+
+					{/* Catch all */}
+					<Route
+						path="*"
+						element={<Navigate to="/admin/dashboard" replace />}
+					/>
+				</Routes>
+			</Router>
 		</Provider>
 	);
 }

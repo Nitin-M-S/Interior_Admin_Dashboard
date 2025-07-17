@@ -1,30 +1,23 @@
-// store/slices/authSlice.js
-
+// store/slices/authSlice.js - ENHANCED SESSION MANAGEMENT
 import { createSlice } from '@reduxjs/toolkit';
 
 const authSlice = createSlice({
 	name: 'auth',
 	initialState: {
 		user: null,
+		admin: null,
 		vendor: null,
-		token: localStorage.getItem('token'),
-		isAuthenticated: !!localStorage.getItem('token'),
+		isAuthenticated: false, // ✅ Don't initialize from localStorage here
 		sessionChecked: false,
 		loading: false,
 		error: null,
+		token: null, // ✅ Don't initialize from localStorage here
 	},
 	reducers: {
-		// ✅ Login flow actions
 		loginStart: (state) => {
 			console.log('🔐 AUTH SLICE: Login start', {
 				timestamp: new Date().toISOString(),
-				previousState: {
-					isAuthenticated: state.isAuthenticated,
-					sessionChecked: state.sessionChecked,
-					hasToken: !!state.token,
-				},
 			});
-
 			state.loading = true;
 			state.error = null;
 		},
@@ -35,26 +28,36 @@ const authSlice = createSlice({
 				payload: {
 					hasUser: !!action.payload.user,
 					hasVendor: !!action.payload.vendor,
+					hasAdmin: !!action.payload.admin,
 					hasToken: !!action.payload.token,
-					tokenLength: action.payload.token?.length || 0,
-					userEmail: action.payload.user?.email,
 				},
 			});
 
 			state.user = action.payload.user;
 			state.vendor = action.payload.vendor;
+			state.admin = action.payload.admin || null;
 			state.token = action.payload.token;
 			state.isAuthenticated = true;
 			state.sessionChecked = true;
 			state.loading = false;
 			state.error = null;
 
-			// Store in localStorage
+			// ✅ ENHANCED: Save to localStorage
 			try {
 				localStorage.setItem('token', action.payload.token);
+
+				if (action.payload.admin) {
+					localStorage.setItem('admin', JSON.stringify(action.payload.admin));
+				}
+
 				if (action.payload.user) {
 					localStorage.setItem('user', JSON.stringify(action.payload.user));
 				}
+
+				if (action.payload.vendor) {
+					localStorage.setItem('vendor', JSON.stringify(action.payload.vendor));
+				}
+
 				console.log('✅ AUTH SLICE: Data stored in localStorage');
 			} catch (error) {
 				console.error('🚨 AUTH SLICE: Failed to store in localStorage:', error);
@@ -73,77 +76,11 @@ const authSlice = createSlice({
 			state.sessionChecked = true;
 		},
 
-		sessionValidationStart: (state) => {
-			console.log('🔐 AUTH SLICE: Session validation start', {
-				timestamp: new Date().toISOString(),
-				currentState: {
-					isAuthenticated: state.isAuthenticated,
-					sessionChecked: state.sessionChecked,
-					hasToken: !!state.token,
-				},
-			});
-
-			state.loading = true;
-			state.error = null;
-		},
-
-		sessionValidationSuccess: (state, action) => {
-			console.log('🔐 AUTH SLICE: Session validation success', {
-				timestamp: new Date().toISOString(),
-				payload: {
-					hasUser: !!action.payload.user,
-					hasVendor: !!action.payload.vendor,
-					userEmail: action.payload.user?.email,
-				},
-			});
-
-			state.user = action.payload.user;
-			state.vendor = action.payload.vendor;
-			state.isAuthenticated = true;
-			state.sessionChecked = true;
-			state.loading = false;
-			state.error = null;
-		},
-
-		sessionValidationFailure: (state) => {
-			console.log('🔐 AUTH SLICE: Session validation failure', {
-				timestamp: new Date().toISOString(),
-				previousState: {
-					isAuthenticated: state.isAuthenticated,
-					sessionChecked: state.sessionChecked,
-					hasToken: !!state.token,
-					hasUser: !!state.user,
-				},
-			});
-
-			state.user = null;
-			state.vendor = null;
-			state.token = null;
-			state.isAuthenticated = false;
-			state.sessionChecked = true;
-			state.loading = false;
-			state.error = null;
-
-			// Clear localStorage
-			try {
-				localStorage.removeItem('token');
-				localStorage.removeItem('user');
-				localStorage.removeItem('vendorData');
-				console.log('✅ AUTH SLICE: localStorage cleared');
-			} catch (error) {
-				console.error('🚨 AUTH SLICE: Failed to clear localStorage:', error);
-			}
-		},
-
 		setSessionChecked: (state, action) => {
 			console.log('🔐 AUTH SLICE: Set session checked', {
 				timestamp: new Date().toISOString(),
 				value: action.payload,
 				previousValue: state.sessionChecked,
-				currentState: {
-					isAuthenticated: state.isAuthenticated,
-					hasToken: !!state.token,
-				},
 			});
 
 			state.sessionChecked = action.payload;
@@ -152,15 +89,11 @@ const authSlice = createSlice({
 		logout: (state) => {
 			console.log('🔐 AUTH SLICE: Logout', {
 				timestamp: new Date().toISOString(),
-				previousState: {
-					isAuthenticated: state.isAuthenticated,
-					hasUser: !!state.user,
-					hasToken: !!state.token,
-				},
 			});
 
 			state.user = null;
 			state.vendor = null;
+			state.admin = null;
 			state.token = null;
 			state.isAuthenticated = false;
 			state.sessionChecked = true;
@@ -171,7 +104,8 @@ const authSlice = createSlice({
 			try {
 				localStorage.removeItem('token');
 				localStorage.removeItem('user');
-				localStorage.removeItem('vendorData');
+				localStorage.removeItem('vendor');
+				localStorage.removeItem('admin');
 				console.log('✅ AUTH SLICE: Logout completed, localStorage cleared');
 			} catch (error) {
 				console.error(
@@ -182,22 +116,29 @@ const authSlice = createSlice({
 		},
 
 		clearError: (state) => {
-			console.log('🔐 AUTH SLICE: Clear error', {
-				timestamp: new Date().toISOString(),
-				previousError: state.error,
-			});
-
 			state.error = null;
 		},
 
 		setVendor: (state, action) => {
-			console.log('🔐 AUTH SLICE: Set vendor', {
-				timestamp: new Date().toISOString(),
-				hasVendor: !!action.payload,
-				vendorName: action.payload?.name,
-			});
-
 			state.vendor = action.payload;
+		},
+
+		setAdmin: (state, action) => {
+			state.admin = action.payload;
+
+			// Save to localStorage
+			try {
+				if (action.payload) {
+					localStorage.setItem('admin', JSON.stringify(action.payload));
+				} else {
+					localStorage.removeItem('admin');
+				}
+			} catch (error) {
+				console.error(
+					'🚨 AUTH SLICE: Failed to save admin to localStorage:',
+					error
+				);
+			}
 		},
 	},
 });
@@ -206,13 +147,11 @@ export const {
 	loginStart,
 	loginSuccess,
 	loginFailure,
-	sessionValidationStart,
-	sessionValidationSuccess,
-	sessionValidationFailure,
 	setSessionChecked,
 	logout,
 	clearError,
 	setVendor,
+	setAdmin,
 } = authSlice.actions;
 
 export default authSlice.reducer;

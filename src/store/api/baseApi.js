@@ -1,5 +1,4 @@
-// store/api/baseApi.js
-
+// store/api/baseApi.js - COMPLETE VERSION WITH ALL BACKEND ENDPOINTS
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import {
 	createUserWithEmailAndPassword,
@@ -10,7 +9,7 @@ import {
 import { auth, googleProvider } from '../../firebase/config';
 import { loginSuccess, logout as logoutAction } from '../slices/authSlice';
 
-// Rate limiting queue implementation
+// ============= RATE LIMITING QUEUE IMPLEMENTATION =============
 class RequestQueue {
 	constructor() {
 		this.queue = [];
@@ -39,10 +38,12 @@ class RequestQueue {
 	async processQueue() {
 		if (this.processing || this.queue.length === 0) return;
 		this.processing = true;
+
 		while (this.queue.length > 0) {
 			const request = this.queue.shift();
 			const now = Date.now();
 			const timeSinceLastRequest = now - this.lastRequestTime;
+
 			if (timeSinceLastRequest < this.minDelay) {
 				await new Promise((resolve) =>
 					setTimeout(resolve, this.minDelay - timeSinceLastRequest)
@@ -72,64 +73,31 @@ class RequestQueue {
 
 const requestQueue = new RequestQueue();
 
-// Cloudinary helpers
+// ============= CLOUDINARY HELPERS =============
 export const getCloudinaryUrl = (publicId, options = {}) => {
 	if (!publicId) return null;
 	if (publicId.startsWith('http')) return publicId;
+
 	const CLOUDINARY_CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 	const CLOUDINARY_BASE_URL =
 		import.meta.env.VITE_CLOUDINARY_BASE_URL || 'https://res.cloudinary.com';
+
 	if (!CLOUDINARY_CLOUD_NAME) {
 		console.warn('Cloudinary cloud name not configured');
 		return '/placeholder-image.jpg';
 	}
+
 	const defaultTransforms = 'w_800,h_600,c_fill,q_auto,f_auto';
 	const customTransforms = options.transforms || defaultTransforms;
+
 	return `${CLOUDINARY_BASE_URL}/${CLOUDINARY_CLOUD_NAME}/image/upload/${customTransforms}/${publicId}`;
 };
 
-// Base query with authentication and rate limiting
-const baseQuery = fetchBaseQuery({
-	baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api',
-	prepareHeaders: (headers, { getState }) => {
-		const token = localStorage.getItem('token');
-		if (token) {
-			headers.set('authorization', `Bearer ${token}`);
-		}
-		return headers;
-	},
-});
-
-// Enhanced base query with retry logic
-const baseQueryWithRetry = async (args, api, extraOptions) => {
-	const requestFn = () => baseQuery(args, api, extraOptions);
-	try {
-		const result = await requestQueue.addRequest(
-			requestFn,
-			extraOptions?.priority || 0
-		);
-		// Handle authentication errors
-		if (result.error?.status === 401) {
-			console.error('Authentication failed - clearing invalid token');
-			localStorage.removeItem('token');
-			localStorage.removeItem('user');
-			localStorage.removeItem('vendorData');
-			if (!window.location.pathname.includes('/login')) {
-				window.location.href = '/login';
-			}
-		}
-		return result;
-	} catch (error) {
-		return { error: { status: 'FETCH_ERROR', error: error.message } };
-	}
-};
-
-// In your baseApi.js file
 export const processProductsWithImages = (products) => {
 	if (!Array.isArray(products)) return [];
+
 	return products.map((product) => ({
 		...product,
-
 		imageUrl:
 			product.imageUrl ||
 			getCloudinaryUrl(product.thumbnailImage, {
@@ -150,6 +118,7 @@ export const processProductsWithImages = (products) => {
 
 export const processVendorsWithImages = (vendors) => {
 	if (!Array.isArray(vendors)) return [];
+
 	return vendors.map((vendor) => ({
 		...vendor,
 		profileImageUrl: getCloudinaryUrl(vendor.images?.profileImage, {
@@ -168,7 +137,48 @@ export const processVendorsWithImages = (vendors) => {
 	}));
 };
 
-// ✅ SINGLE API SLICE WITH ALL ENDPOINTS
+// ============= BASE QUERY WITH AUTHENTICATION =============
+const baseQuery = fetchBaseQuery({
+	baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api',
+	prepareHeaders: (headers, { getState }) => {
+		const token = localStorage.getItem('token');
+		if (token) {
+			headers.set('authorization', `Bearer ${token}`);
+		}
+		return headers;
+	},
+});
+
+// Enhanced base query with retry logic
+const baseQueryWithRetry = async (args, api, extraOptions) => {
+	const requestFn = () => baseQuery(args, api, extraOptions);
+
+	try {
+		const result = await requestQueue.addRequest(
+			requestFn,
+			extraOptions?.priority || 0
+		);
+
+		// Handle authentication errors
+		if (result.error?.status === 401) {
+			console.error('Authentication failed - clearing invalid token');
+			localStorage.removeItem('token');
+			localStorage.removeItem('user');
+			localStorage.removeItem('admin');
+			localStorage.removeItem('vendorData');
+
+			if (!window.location.pathname.includes('/login')) {
+				window.location.href = '/login';
+			}
+		}
+
+		return result;
+	} catch (error) {
+		return { error: { status: 'FETCH_ERROR', error: error.message } };
+	}
+};
+
+// ============= MAIN API SLICE =============
 export const baseApi = createApi({
 	reducerPath: 'baseApi',
 	baseQuery: baseQueryWithRetry,
@@ -191,6 +201,17 @@ export const baseApi = createApi({
 		'UnreadCount',
 		'Review',
 		'ReviewStats',
+		'AdminStats',
+		'AdminVendorCategory',
+		'AdminVendorProduct',
+		'AdminCategory',
+		'AdminProduct',
+		'AdminVendor',
+		'AdminUser',
+		'Order',
+		'Upload',
+		'Search',
+		'Dashboard',
 	],
 
 	endpoints: (builder) => ({
@@ -220,6 +241,7 @@ export const baseApi = createApi({
 						}
 					);
 					const data = await response.json();
+
 					if (data.success) {
 						localStorage.setItem('token', data.token);
 						localStorage.setItem('user', JSON.stringify(data.user));
@@ -231,6 +253,7 @@ export const baseApi = createApi({
 							})
 						);
 					}
+
 					return { data };
 				} catch (error) {
 					return {
@@ -267,6 +290,7 @@ export const baseApi = createApi({
 						}
 					);
 					const data = await response.json();
+
 					if (data.success) {
 						localStorage.setItem('token', data.token);
 						localStorage.setItem('user', JSON.stringify(data.user));
@@ -278,6 +302,7 @@ export const baseApi = createApi({
 							})
 						);
 					}
+
 					return { data };
 				} catch (error) {
 					return {
@@ -314,6 +339,7 @@ export const baseApi = createApi({
 						}
 					);
 					const data = await response.json();
+
 					if (data.success) {
 						localStorage.setItem('token', data.token);
 						localStorage.setItem('user', JSON.stringify(data.user));
@@ -325,6 +351,7 @@ export const baseApi = createApi({
 							})
 						);
 					}
+
 					return { data };
 				} catch (error) {
 					return {
@@ -357,6 +384,7 @@ export const baseApi = createApi({
 						}
 					);
 					const data = await response.json();
+
 					if (data.success) {
 						localStorage.setItem('token', data.token);
 						localStorage.setItem('user', JSON.stringify(data.user));
@@ -368,6 +396,7 @@ export const baseApi = createApi({
 							})
 						);
 					}
+
 					return { data };
 				} catch (error) {
 					return {
@@ -387,6 +416,7 @@ export const baseApi = createApi({
 					await signOut(auth);
 					localStorage.removeItem('token');
 					localStorage.removeItem('user');
+					localStorage.removeItem('admin');
 					localStorage.removeItem('vendorData');
 					dispatch(logoutAction());
 					return { data: { success: true } };
@@ -405,6 +435,426 @@ export const baseApi = createApi({
 		validateSession: builder.query({
 			query: () => '/auth/validate',
 			providesTags: ['Auth'],
+		}),
+
+		getProfile: builder.query({
+			query: () => '/auth/profile',
+			providesTags: ['Auth'],
+		}),
+
+		// ============= ADMIN AUTH ENDPOINTS =============
+		adminLogin: builder.mutation({
+			queryFn: async (credentials, { dispatch }) => {
+				try {
+					const response = await fetch(
+						`${import.meta.env.VITE_API_BASE_URL}/admin/login`,
+						{
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+							},
+							body: JSON.stringify(credentials),
+						}
+					);
+					const data = await response.json();
+
+					if (data.success) {
+						localStorage.setItem('token', data.token);
+						localStorage.setItem('admin', JSON.stringify(data.admin));
+						dispatch(
+							loginSuccess({
+								admin: data.admin,
+								token: data.token,
+							})
+						);
+					}
+
+					return { data };
+				} catch (error) {
+					return {
+						error: {
+							status: 'FETCH_ERROR',
+							data: { message: error.message },
+						},
+					};
+				}
+			},
+			invalidatesTags: ['Auth'],
+		}),
+
+		adminLogout: builder.mutation({
+			queryFn: async (_, { dispatch }) => {
+				try {
+					const response = await fetch(
+						`${import.meta.env.VITE_API_BASE_URL}/admin/logout`,
+						{
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+							},
+						}
+					);
+					const data = await response.json();
+
+					localStorage.removeItem('token');
+					localStorage.removeItem('admin');
+					dispatch(logoutAction());
+
+					return { data };
+				} catch (error) {
+					return {
+						error: {
+							status: 'FETCH_ERROR',
+							data: { message: error.message },
+						},
+					};
+				}
+			},
+			invalidatesTags: ['Auth'],
+		}),
+
+		adminValidateSession: builder.query({
+			query: () => '/admin/validate',
+			providesTags: ['Auth'],
+		}),
+
+		// ============= ADMIN DASHBOARD ENDPOINTS =============
+		getAdminStats: builder.query({
+			query: () => '/admin/stats',
+			providesTags: ['AdminStats'],
+		}),
+
+		getDashboardStats: builder.query({
+			query: () => '/admin/dashboard/stats',
+			providesTags: ['AdminStats'],
+		}),
+
+		getRecentActivities: builder.query({
+			query: (limit = 20) => `/dashboard/activities?limit=${limit}`,
+			providesTags: ['Dashboard'],
+		}),
+
+		getTopVendors: builder.query({
+			query: ({ limit = 5, metric = 'revenue' }) =>
+				`/dashboard/top-vendors?limit=${limit}&metric=${metric}`,
+			providesTags: ['Dashboard'],
+		}),
+
+		// ============= ADMIN VENDOR MANAGEMENT ENDPOINTS =============
+		adminGetVendors: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/admin/vendors?${queryParams.toString()}`;
+			},
+			transformResponse: (response) => {
+				if (response.data?.vendors) {
+					response.data.vendors = processVendorsWithImages(
+						response.data.vendors
+					);
+				}
+				return response;
+			},
+			providesTags: ['AdminVendor'],
+		}),
+		adminGetCategoriesWithVendor: builder.query({
+			query: () => '/admin/categories-with-vendor',
+			providesTags: ['AdminCategory'],
+		}),
+		adminGetVendorById: builder.query({
+			query: (vendorId) => `/admin/vendors/${vendorId}`,
+			transformResponse: (response) => {
+				if (response.data?.vendor) {
+					const processedVendors = processVendorsWithImages([
+						response.data.vendor,
+					]);
+					response.data.vendor = processedVendors[0];
+				}
+				return response;
+			},
+			providesTags: (result, error, vendorId) => [
+				{ type: 'AdminVendor', id: vendorId },
+			],
+		}),
+
+		adminCreateVendor: builder.mutation({
+			query: (vendorData) => ({
+				url: '/admin/vendors',
+				method: 'POST',
+				body: vendorData,
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
+
+		adminUpdateVendorStatus: builder.mutation({
+			query: ({ vendorId, status }) => ({
+				url: `/admin/vendors/${vendorId}/status`,
+				method: 'PUT',
+				body: { status },
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
+
+		adminGetPendingVendors: builder.query({
+			query: () => '/admin/vendors/pending',
+			transformResponse: (response) => {
+				if (response.data?.vendors) {
+					response.data.vendors = processVendorsWithImages(
+						response.data.vendors
+					);
+				}
+				return response;
+			},
+			providesTags: ['AdminVendor'],
+		}),
+
+		adminApproveVendor: builder.mutation({
+			query: (vendorId) => ({
+				url: `/vendors/${vendorId}/approve`,
+				method: 'POST',
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
+
+		adminRejectVendor: builder.mutation({
+			query: ({ vendorId, reason }) => ({
+				url: `/vendors/${vendorId}/reject`,
+				method: 'POST',
+				body: { reason },
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
+		// ========= ADMIN PRODUCT MANAGEMENT =========
+		adminGetAllProducts: builder.query({
+			query: ({ page = 1, limit = 10, status, search, vendor } = {}) => {
+				const params = new URLSearchParams({
+					page: page.toString(),
+					limit: limit.toString(),
+					...(status && { status }),
+					...(search && { search }),
+					...(vendor && { vendor }),
+				});
+				return `/admin/products?${params}`;
+			},
+			providesTags: ['AdminProduct'],
+		}),
+
+		adminUpdateProductStatus: builder.mutation({
+			query: ({ productId, status }) => ({
+				url: `/admin/products/${productId}/status`,
+				method: 'PUT',
+				body: { status },
+			}),
+			invalidatesTags: ['AdminProduct'],
+		}),
+
+		adminGetProductStats: builder.query({
+			query: () => `/admin/products/stats`,
+			providesTags: ['AdminProduct'],
+		}),
+
+		// ============= ADMIN VENDOR CATEGORY MANAGEMENT =============
+		adminGetVendorCategories: builder.query({
+			query: (vendorId) => `/admin/vendors/${vendorId}/categories`,
+			providesTags: (_, __, id) => [{ type: 'VendorCategory', id }],
+		}),
+
+		adminUpdateVendorCategories: builder.mutation({
+			query: ({ vendorId, categories }) => ({
+				url: `/admin/vendors/${vendorId}/categories`,
+				method: 'PUT',
+				body: { categories },
+			}),
+			invalidatesTags: ['AdminVendorCategory', 'VendorCategory'],
+		}),
+
+		// ============= ADMIN USER MANAGEMENT =============
+		adminGetUsers: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/admin/users?${queryParams.toString()}`;
+			},
+			providesTags: ['AdminUser'],
+		}),
+
+		adminGetUserById: builder.query({
+			query: (userId) => `/admin/users/${userId}`,
+			providesTags: (result, error, userId) => [
+				{ type: 'AdminUser', id: userId },
+			],
+		}),
+
+		adminUpdateUserStatus: builder.mutation({
+			query: ({ userId, status }) => ({
+				url: `/admin/users/${userId}/status`,
+				method: 'PUT',
+				body: { status },
+			}),
+			invalidatesTags: ['AdminUser'],
+		}),
+
+		adminManageUsers: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/admin/users/manage?${queryParams.toString()}`;
+			},
+			providesTags: ['AdminUser'],
+		}),
+
+		// ============= ADMIN PRODUCT MANAGEMENT =============
+		adminGetProducts: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/admin/products?${queryParams.toString()}`;
+			},
+			transformResponse: (response) => {
+				if (response.data?.products) {
+					response.data.products = processProductsWithImages(
+						response.data.products
+					);
+				}
+				return response;
+			},
+			providesTags: ['AdminProduct'],
+		}),
+
+		adminGetProductById: builder.query({
+			query: (productId) => `/admin/products/${productId}`,
+			transformResponse: (response) => {
+				if (response.data?.product) {
+					const processedProducts = processProductsWithImages([
+						response.data.product,
+					]);
+					response.data.product = processedProducts[0];
+				}
+				return response;
+			},
+			providesTags: (result, error, productId) => [
+				{ type: 'AdminProduct', id: productId },
+			],
+		}),
+
+		adminUpdateProduct: builder.mutation({
+			query: ({ productId, productData }) => ({
+				url: `/admin/products/${productId}`,
+				method: 'PUT',
+				body: productData,
+			}),
+			invalidatesTags: ['AdminProduct', 'Product'],
+		}),
+
+		adminDeleteProduct: builder.mutation({
+			query: (productId) => ({
+				url: `/admin/products/${productId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['AdminProduct', 'Product'],
+		}),
+
+		adminGetVendorProducts: builder.query({
+			query: (vendorId) => `/admin/vendors/${vendorId}/products`,
+			transformResponse: (response) => {
+				if (response.data?.products) {
+					response.data.products = processProductsWithImages(
+						response.data.products
+					);
+				}
+				return response;
+			},
+			providesTags: ['AdminVendorProduct'],
+		}),
+
+		adminCreateProductForVendor: builder.mutation({
+			query: ({ vendorId, productData, images = {} }) => {
+				const formData = new FormData();
+				Object.entries(productData).forEach(([key, value]) => {
+					if (value !== null && value !== undefined) {
+						if (typeof value === 'object') {
+							formData.append(key, JSON.stringify(value));
+						} else {
+							formData.append(key, value);
+						}
+					}
+				});
+				if (images.thumbnail) formData.append('thumbnail', images.thumbnail);
+				if (images.gallery) {
+					images.gallery.forEach((img) => formData.append('gallery', img));
+				}
+				return {
+					url: `/admin/vendors/${vendorId}/products`,
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['AdminVendorProduct', 'Product'],
+		}),
+
+		// ============= ADMIN CATEGORY MANAGEMENT =============
+		adminGetCategories: builder.query({
+			query: (filters = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(filters).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/admin/categories?${queryParams.toString()}`;
+			},
+			providesTags: ['AdminCategory'],
+		}),
+
+		adminCreateCategory: builder.mutation({
+			query: ({ categoryData, image }) => {
+				const formData = new FormData();
+				Object.entries(categoryData).forEach(([key, value]) => {
+					formData.append(key, value);
+				});
+				if (image) formData.append('image', image);
+				return {
+					url: '/admin/categories',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['AdminCategory', 'Category'],
+		}),
+
+		adminUpdateCategory: builder.mutation({
+			query: ({ categoryId, formData }) => ({
+				url: `/admin/categories/${categoryId}`,
+				method: 'PUT',
+				body: formData,
+
+				headers: {},
+			}),
+			invalidatesTags: ['AdminCategory'],
+		}),
+
+		adminDeleteCategory: builder.mutation({
+			query: (categoryId) => ({
+				url: `/admin/categories/${categoryId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['AdminCategory', 'Category'],
 		}),
 
 		// ============= VENDOR ENDPOINTS =============
@@ -459,16 +909,13 @@ export const baseApi = createApi({
 			providesTags: ['VendorProfile'],
 		}),
 
-		// baseApi.js - updateVendorProfile mutation
 		updateVendorProfile: builder.mutation({
 			query: ({ profileData, images = {} }) => {
 				const formData = new FormData();
 
-				// ✅ FIXED: Handle nested objects properly
 				Object.entries(profileData).forEach(([key, value]) => {
 					if (value !== null && value !== undefined) {
 						if (key === 'location' && typeof value === 'object') {
-							// Handle location object specially
 							Object.entries(value).forEach(([subKey, subValue]) => {
 								if (
 									subValue !== null &&
@@ -479,7 +926,6 @@ export const baseApi = createApi({
 								}
 							});
 						} else if (Array.isArray(value)) {
-							// Handle arrays as comma-separated strings
 							formData.append(key, value.join(', '));
 						} else {
 							formData.append(key, value);
@@ -487,7 +933,6 @@ export const baseApi = createApi({
 					}
 				});
 
-				// Handle image files
 				if (images.profileImage)
 					formData.append('profileImage', images.profileImage);
 				if (images.coverImage) formData.append('coverImage', images.coverImage);
@@ -537,11 +982,6 @@ export const baseApi = createApi({
 			providesTags: ['Vendor'],
 		}),
 
-		getRecentActivities: builder.query({
-			query: (limit = 20) => `/vendors/recent-activities?limit=${limit}`,
-			providesTags: ['VendorDashboard'],
-		}),
-
 		getPerformanceMetrics: builder.query({
 			query: (period = 'month') => `/vendors/performance?period=${period}`,
 			providesTags: ['VendorAnalytics'],
@@ -563,8 +1003,13 @@ export const baseApi = createApi({
 		}),
 
 		getCategoryBreakdown: builder.query({
-			query: () => '/categories/breakdown',
+			query: () => '/vendors/category-breakdown',
 			providesTags: ['VendorCategory'],
+		}),
+
+		debugVendorProfile: builder.query({
+			query: () => '/vendors/debug-profile',
+			providesTags: ['VendorProfile'],
 		}),
 
 		// ============= CATEGORY ENDPOINTS =============
@@ -583,9 +1028,21 @@ export const baseApi = createApi({
 			providesTags: ['Category'],
 		}),
 
+		getCategoriesForDropdown: builder.query({
+			query: (params = {}) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(params).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/categories/util/dropdown?${queryParams.toString()}`;
+			},
+			providesTags: ['Category'],
+		}),
+
 		getVendorAvailableCategories: builder.query({
 			query: () => '/categories/vendor/available',
-			// ✅ FIX: Provide specific category tags
 			providesTags: (result) => {
 				if (result?.data) {
 					return [
@@ -640,6 +1097,7 @@ export const baseApi = createApi({
 			},
 			invalidatesTags: ['VendorCategory', 'Category', 'VendorDashboard'],
 		}),
+
 		updateVendorCategory: builder.mutation({
 			query: ({ categoryId, categoryData, image }) => {
 				const formData = new FormData();
@@ -659,7 +1117,6 @@ export const baseApi = createApi({
 					body: formData,
 				};
 			},
-
 			invalidatesTags: (result, error, { categoryId }) => [
 				{ type: 'Category', id: categoryId },
 				'VendorCategory',
@@ -720,6 +1177,47 @@ export const baseApi = createApi({
 			providesTags: ['VendorCategory'],
 		}),
 
+		// ============= PLATFORM CATEGORY ENDPOINTS =============
+		createPlatformCategory: builder.mutation({
+			query: ({ categoryData, image }) => {
+				const formData = new FormData();
+				Object.entries(categoryData).forEach(([key, value]) => {
+					formData.append(key, value);
+				});
+				if (image) formData.append('image', image);
+				return {
+					url: '/categories/platform',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['Category'],
+		}),
+
+		updatePlatformCategory: builder.mutation({
+			query: ({ categoryId, categoryData, image }) => {
+				const formData = new FormData();
+				Object.entries(categoryData).forEach(([key, value]) => {
+					formData.append(key, value);
+				});
+				if (image) formData.append('image', image);
+				return {
+					url: `/categories/platform/${categoryId}`,
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['Category'],
+		}),
+
+		deletePlatformCategory: builder.mutation({
+			query: (categoryId) => ({
+				url: `/categories/platform/${categoryId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['Category'],
+		}),
+
 		// ============= PRODUCT ENDPOINTS =============
 		getMyProducts: builder.query({
 			query: (filters = {}) => {
@@ -732,7 +1230,6 @@ export const baseApi = createApi({
 				return `/products/vendor/my-products?${queryParams.toString()}`;
 			},
 			transformResponse: (response) => {
-				console.log('🔍 Raw API Response:', response);
 				if (response.data?.products) {
 					response.data.products = processProductsWithImages(
 						response.data.products
@@ -744,7 +1241,7 @@ export const baseApi = createApi({
 				if (result?.data?.products) {
 					return [
 						'MyProduct',
-						'Product', // ✅ Add general Product tag
+						'Product',
 						...result.data.products.map((product) => ({
 							type: 'Product',
 							id: product._id || product.id,
@@ -806,7 +1303,6 @@ export const baseApi = createApi({
 			providesTags: (result, error, id) => [{ type: 'Product', id }],
 		}),
 
-		// ✅ FIXED: Remove invalid formData option
 		createProduct: builder.mutation({
 			query: ({ productData, images = {} }) => {
 				const formData = new FormData();
@@ -841,20 +1337,17 @@ export const baseApi = createApi({
 					url: '/products',
 					method: 'POST',
 					body: formData,
-					// ✅ REMOVED: formData: true (invalid option)
 				};
 			},
-			// ✅ ENHANCED: Invalidate more comprehensive tags
 			invalidatesTags: [
 				'Product',
 				'MyProduct',
 				'TopProduct',
-				'VendorDashboard', // Dashboard shows product counts
-				'VendorAnalytics', // Analytics include product data
+				'VendorDashboard',
+				'VendorAnalytics',
 			],
 		}),
 
-		// ✅ FIXED: Remove invalid formData option
 		updateProduct: builder.mutation({
 			query: ({ id, productData, images = {} }) => {
 				const formData = new FormData();
@@ -889,18 +1382,16 @@ export const baseApi = createApi({
 					url: `/products/${id}`,
 					method: 'PUT',
 					body: formData,
-					// ✅ REMOVED: formData: true (invalid option)
 				};
 			},
-			// ✅ ENHANCED: More comprehensive cache invalidation
 			invalidatesTags: (result, error, { id }) => [
 				{ type: 'Product', id },
-				'Product', // ✅ Add general Product tag
+				'Product',
 				'MyProduct',
 				'TopProduct',
 				'VendorDashboard',
 				'VendorAnalytics',
-				'VendorCategory', // ✅ Products contain category info
+				'VendorCategory',
 			],
 		}),
 
@@ -910,13 +1401,12 @@ export const baseApi = createApi({
 				method: 'PATCH',
 				body: { isActive },
 			}),
-			// ✅ ENHANCED: More comprehensive cache invalidation
 			invalidatesTags: (result, error, { id }) => [
 				{ type: 'Product', id },
-				'Product', // ✅ Add general Product tag
+				'Product',
 				'MyProduct',
 				'TopProduct',
-				'VendorDashboard', // Status changes affect dashboard stats
+				'VendorDashboard',
 				'VendorAnalytics',
 			],
 		}),
@@ -926,15 +1416,14 @@ export const baseApi = createApi({
 				url: `/products/${productId}`,
 				method: 'DELETE',
 			}),
-			// ✅ ENHANCED: More comprehensive cache invalidation
 			invalidatesTags: (result, error, productId) => [
 				{ type: 'Product', id: productId },
-				'Product', // ✅ Add general Product tag
+				'Product',
 				'MyProduct',
 				'TopProduct',
-				'VendorDashboard', // Deletion affects counts
+				'VendorDashboard',
 				'VendorAnalytics',
-				'VendorCategory', // May affect category product counts
+				'VendorCategory',
 			],
 		}),
 
@@ -953,9 +1442,8 @@ export const baseApi = createApi({
 				method: 'PUT',
 				body: { productIds, updateData },
 			}),
-			// ✅ ENHANCED: More comprehensive cache invalidation
 			invalidatesTags: (result, error, { productIds }) => [
-				'Product', // ✅ Add general Product tag
+				'Product',
 				'MyProduct',
 				'TopProduct',
 				'VendorDashboard',
@@ -967,6 +1455,66 @@ export const baseApi = createApi({
 		getVendorDashboardStats: builder.query({
 			query: () => '/products/vendor/dashboard-stats',
 			providesTags: ['ProductAnalytics'],
+		}),
+
+		getProductCategories: builder.query({
+			query: () => '/products/categories',
+			providesTags: ['Category'],
+		}),
+
+		getCategories: builder.query({
+			query: () => '/products/categories',
+			providesTags: ['Category'],
+		}),
+
+		// ============= USER ENDPOINTS =============
+		getUserProfile: builder.query({
+			query: () => '/users/profile',
+			providesTags: ['User'],
+		}),
+
+		updateUserProfile: builder.mutation({
+			query: (userData) => ({
+				url: '/users/profile',
+				method: 'PUT',
+				body: userData,
+			}),
+			invalidatesTags: ['User'],
+		}),
+
+		addToFavorites: builder.mutation({
+			query: ({ productId }) => ({
+				url: '/users/favorites',
+				method: 'POST',
+				body: { productId },
+			}),
+			invalidatesTags: ['User'],
+		}),
+
+		removeFromFavorites: builder.mutation({
+			query: (productId) => ({
+				url: `/users/favorites/${productId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['User'],
+		}),
+
+		getFavorites: builder.query({
+			query: () => '/users/favorites',
+			providesTags: ['User'],
+		}),
+
+		getUserDashboard: builder.query({
+			query: () => '/users/dashboard',
+			providesTags: ['User'],
+		}),
+
+		deleteUserAccount: builder.mutation({
+			query: () => ({
+				url: '/users/account',
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['User'],
 		}),
 
 		// ============= MESSAGE ENDPOINTS =============
@@ -1053,6 +1601,16 @@ export const baseApi = createApi({
 			invalidatesTags: ['Message', 'MessageStats', 'UnreadCount'],
 		}),
 
+		getVendorMessageStats: builder.query({
+			query: () => '/messages/vendor/stats',
+			providesTags: ['MessageStats'],
+		}),
+
+		getVendorUnreadCount: builder.query({
+			query: () => '/messages/vendor/unread-count',
+			providesTags: ['UnreadCount'],
+		}),
+
 		// ============= REVIEW ENDPOINTS =============
 		createReview: builder.mutation({
 			query: ({ reviewData, images = null }) => {
@@ -1080,6 +1638,12 @@ export const baseApi = createApi({
 			providesTags: ['Review'],
 		}),
 
+		getProductReviews: builder.query({
+			query: ({ productId, page = 1, limit = 10 }) =>
+				`/reviews/product/${productId}?page=${page}&limit=${limit}`,
+			providesTags: ['Review'],
+		}),
+
 		getMyReviews: builder.query({
 			query: (filters = {}) => {
 				const queryParams = new URLSearchParams();
@@ -1099,6 +1663,11 @@ export const baseApi = createApi({
 		}),
 
 		getReviewStats: builder.query({
+			query: () => '/reviews/vendor/stats',
+			providesTags: ['ReviewStats'],
+		}),
+
+		getMyReviewStats: builder.query({
 			query: () => '/reviews/vendor/stats',
 			providesTags: ['ReviewStats'],
 		}),
@@ -1138,6 +1707,124 @@ export const baseApi = createApi({
 				method: 'DELETE',
 			}),
 			invalidatesTags: ['Review', 'ReviewStats'],
+		}),
+
+		getPendingReviews: builder.query({
+			query: () => '/reviews/pending',
+			providesTags: ['Review'],
+		}),
+
+		approveReview: builder.mutation({
+			query: (reviewId) => ({
+				url: `/reviews/${reviewId}/approve`,
+				method: 'POST',
+			}),
+			invalidatesTags: ['Review'],
+		}),
+
+		rejectReview: builder.mutation({
+			query: ({ reviewId, adminComment }) => ({
+				url: `/reviews/${reviewId}/reject`,
+				method: 'POST',
+				body: { adminComment },
+			}),
+			invalidatesTags: ['Review'],
+		}),
+
+		// ============= ORDER ENDPOINTS =============
+		createOrder: builder.mutation({
+			query: (orderData) => ({
+				url: '/orders',
+				method: 'POST',
+				body: orderData,
+			}),
+			invalidatesTags: ['Order'],
+		}),
+
+		// ============= SEARCH ENDPOINTS =============
+		globalSearch: builder.query({
+			query: (params) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(params).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/search/global?${queryParams.toString()}`;
+			},
+			providesTags: ['Search'],
+		}),
+
+		searchSuggestions: builder.query({
+			query: ({ query }) => `/search/suggestions?query=${query}`,
+			providesTags: ['Search'],
+		}),
+
+		advancedSearch: builder.query({
+			query: (params) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(params).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/search/advanced?${queryParams.toString()}`;
+			},
+			providesTags: ['Search'],
+		}),
+
+		searchByLocation: builder.query({
+			query: (params) => {
+				const queryParams = new URLSearchParams();
+				Object.entries(params).forEach(([key, value]) => {
+					if (value !== null && value !== undefined && value !== '') {
+						queryParams.append(key, value);
+					}
+				});
+				return `/search/location?${queryParams.toString()}`;
+			},
+			providesTags: ['Search'],
+		}),
+
+		getSearchAnalytics: builder.query({
+			query: () => '/search/analytics',
+			providesTags: ['Search'],
+		}),
+
+		// ============= UPLOAD ENDPOINTS =============
+		uploadImage: builder.mutation({
+			query: (imageFile) => {
+				const formData = new FormData();
+				formData.append('image', imageFile);
+				return {
+					url: '/upload/image',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['Upload'],
+		}),
+
+		uploadDocument: builder.mutation({
+			query: (documentFile) => {
+				const formData = new FormData();
+				formData.append('document', documentFile);
+				return {
+					url: '/upload/document',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['Upload'],
+		}),
+
+		deleteFile: builder.mutation({
+			query: ({ url }) => ({
+				url: '/upload/delete',
+				method: 'DELETE',
+				body: { url },
+			}),
+			invalidatesTags: ['Upload'],
 		}),
 	}),
 });

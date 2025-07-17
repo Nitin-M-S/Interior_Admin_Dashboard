@@ -1,0 +1,284 @@
+# =============================================================================
+# ADMIN API TESTING COMMANDS - Interior Design Platform
+# =============================================================================
+# Date: July 17, 2025
+# Admin Token: Valid for 24 hours from login
+# Base URL: http://localhost:5001/api/admin
+# =============================================================================
+
+# 1. ADMIN LOGIN
+# Get your admin token first
+curl -X POST http://localhost:5001/api/admin/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "thisisaman@gmail.com",
+    "password": "Aman@2002"
+  }'
+
+# Set token as environment variable (replace with your actual token)
+export ADMIN_TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY4Nzc1NGUxZjYwMzdhNjNkZmUyOTI2MiIsImVtYWlsIjoidGhpc2lzYW1hbkBnbWFpbC5jb20iLCJyb2xlIjoiYWRtaW4iLCJ0eXBlIjoiYWRtaW4iLCJpYXQiOjE3NTI3NTE0OTQsImV4cCI6MTc1MjgzNzg5NH0.ncfujVAMkoqk0v4fFg_hLY8Xz5VHbAWtPu1yLa9Xj7A"
+
+# =============================================================================
+# 2. BASIC PRODUCT QUERIES
+# =============================================================================
+
+# Get all products (default pagination)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products"
+
+# Get all products with increased limit
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?limit=30"
+
+# Get all 28 products in one request
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?page=1&limit=30"
+
+# =============================================================================
+# 3. PAGINATION TESTING
+# =============================================================================
+
+# First page (10 products)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?page=1&limit=10"
+
+# Second page (10 products)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?page=2&limit=10"
+
+# Third page (remaining 8 products)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?page=3&limit=10"
+
+# =============================================================================
+# 4. VENDOR FILTERING
+# =============================================================================
+
+# Filter by Premium Interior Solutions (25 products)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?vendorId=68716fa98a1312859ca236ab"
+
+# Filter by Aman Kumar (3 products)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?vendorId=687277216c65341f9eaffe57"
+
+# Vendor filter with pagination
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?vendorId=68716fa98a1312859ca236ab&page=1&limit=10"
+
+# =============================================================================
+# 5. CATEGORY FILTERING
+# =============================================================================
+
+# Filter by Modular Kitchen
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Modular%20Kitchen"
+
+# Filter by Living Room
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Living%20Room"
+
+# Filter by Master Bedroom
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Master%20Bedroom"
+
+# Filter by Bathroom
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Bathroom"
+
+# Filter by Guest Bedroom
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Guest%20Bedroom"
+
+# Filter by Kids Room
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Kids%20Room"
+
+# Filter by Pooja Room
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Pooja%20Room"
+
+# Filter by Study Room
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Study%20Room"
+
+# Filter by Dining Room
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Dining%20Room"
+
+# Filter by Balcony
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Balcony"
+
+# Filter by Wardrobe
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Wardrobe"
+
+# Filter by Traditional Courtyard
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?category=Traditional%20Courtyard"
+
+# =============================================================================
+# 6. SEARCH FUNCTIONALITY
+# =============================================================================
+
+# Search for "kitchen" (4 results expected)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=kitchen"
+
+# Search for "modern" (multiple results expected)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=modern"
+
+# Search for "Jack Sparrow" (2 results expected)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=Jack%20Sparrow"
+
+# Search for "premium" (many results expected)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=premium"
+
+# Search for "bathroom" (results expected)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=bathroom"
+
+# Search for "luxury" (results expected)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=luxury"
+
+# =============================================================================
+# 7. STATUS FILTERING
+# =============================================================================
+
+# Filter by active products (all 28 should be active)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?status=active"
+
+# Filter by inactive products (should be 0)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?status=inactive"
+
+# Filter by draft products (should be 0)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?status=draft"
+
+# =============================================================================
+# 8. COMBINED FILTERS
+# =============================================================================
+
+# Vendor + Category filter
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?vendorId=68716fa98a1312859ca236ab&category=Modular%20Kitchen"
+
+# Search + Vendor filter
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=premium&vendorId=68716fa98a1312859ca236ab"
+
+# Status + Category filter
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?status=active&category=Living%20Room"
+
+# Search + Category filter
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?search=modern&category=Master%20Bedroom"
+
+# Vendor + Status filter
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?vendorId=687277216c65341f9eaffe57&status=active"
+
+# Triple filter: Vendor + Category + Status
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products?vendorId=68716fa98a1312859ca236ab&category=Bathroom&status=active"
+
+# =============================================================================
+# 9. SPECIFIC PRODUCT QUERIES
+# =============================================================================
+
+# Get specific product by ID
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products/687187feda76a0da5737467f"
+
+# Get another specific product
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products/6874decc910593c0b5e703b1"
+
+# =============================================================================
+# 10. ADMIN VALIDATION & RELATED ENDPOINTS
+# =============================================================================
+
+# Validate admin token
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/validate"
+
+# Get all vendors
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/vendors"
+
+# Get all categories
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/categories-with-vendor"
+
+# Get admin dashboard stats
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/stats"
+
+# =============================================================================
+# 11. OUTPUT FORMATTING COMMANDS
+# =============================================================================
+
+# Save output to file
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products" > products_output.json
+
+# Pretty print JSON with jq
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products" | jq '.'
+
+# Extract only product names and IDs
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products" | jq '.data.products[] | {name: .name, id: ._id, vendor: .vendorName}'
+
+# Extract only statistics
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products" | jq '.data.stats'
+
+# Get product count by category
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products" | jq '.data.products | group_by(.category) | map({category: .[0].category, count: length})'
+
+# =============================================================================
+# 12. DEBUGGING COMMANDS
+# =============================================================================
+
+# Verbose output with headers
+curl -v -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:5001/api/admin/products"
+
+# Test with different Content-Type
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  "http://localhost:5001/api/admin/products"
+
+# Test connectivity
+curl -I "http://localhost:5001/api/admin/products"
+
+# =============================================================================
+# EXPECTED RESULTS SUMMARY:
+# =============================================================================
+# Total Products: 28
+# Premium Interior Solutions: 25 products
+# Aman Kumar: 3 products
+# All products status: active
+# Categories: Modular Kitchen, Living Room, Master Bedroom, Bathroom, etc.
+# Search "kitchen": 4 results
+# Search "modern": Multiple results
+# Search "Jack Sparrow": 2 results
+# =============================================================================
+
+# Notes:
+# - Replace $ADMIN_TOKEN with your actual token
+# - Token expires in 24 hours
+# - All endpoints return JSON responses
+# - Use jq for pretty printing JSON
+# - Save outputs to files for detailed analysis
+# - API base URL: http://localhost:5001/api/admin

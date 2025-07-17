@@ -1,4 +1,3 @@
-// src/components/AdminSidebar.jsx - FIXED PROFILE SECTION
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
@@ -43,13 +42,6 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
 		},
 		{ title: 'Vendor Management', href: '/admin/list-vendors', icon: Users },
 		{ title: 'Add Vendor', href: '/admin/add-vendor', icon: UserPlus },
-
-		{ title: 'List Categories', href: '/admin/list-categories', icon: List },
-		{
-			title: 'List Products',
-			href: '/admin/list-products',
-			icon: ShoppingCart,
-		},
 	];
 
 	const handleLogout = () => {

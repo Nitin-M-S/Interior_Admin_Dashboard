@@ -580,7 +580,6 @@ export const baseApi = createApi({
 				{ type: 'AdminVendor', id: vendorId },
 			],
 		}),
-
 		adminCreateVendor: builder.mutation({
 			query: (vendorData) => ({
 				url: '/admin/vendors',
@@ -717,23 +716,7 @@ export const baseApi = createApi({
 
 		// ============= ADMIN PRODUCT MANAGEMENT =============
 		adminGetProducts: builder.query({
-			query: (filters = {}) => {
-				const queryParams = new URLSearchParams();
-				Object.entries(filters).forEach(([key, value]) => {
-					if (value !== null && value !== undefined && value !== '') {
-						queryParams.append(key, value);
-					}
-				});
-				return `/admin/products?${queryParams.toString()}`;
-			},
-			transformResponse: (response) => {
-				if (response.data?.products) {
-					response.data.products = processProductsWithImages(
-						response.data.products
-					);
-				}
-				return response;
-			},
+			query: () => '/admin/products',
 			providesTags: ['AdminProduct'],
 		}),
 
@@ -754,12 +737,12 @@ export const baseApi = createApi({
 		}),
 
 		adminUpdateProduct: builder.mutation({
-			query: ({ productId, productData }) => ({
+			query: ({ productId, formData }) => ({
 				url: `/admin/products/${productId}`,
 				method: 'PUT',
-				body: productData,
+				body: formData,
 			}),
-			invalidatesTags: ['AdminProduct', 'Product'],
+			invalidatesTags: ['AdminProduct'],
 		}),
 
 		adminDeleteProduct: builder.mutation({
@@ -767,7 +750,7 @@ export const baseApi = createApi({
 				url: `/admin/products/${productId}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['AdminProduct', 'Product'],
+			invalidatesTags: ['AdminProduct'],
 		}),
 
 		adminGetVendorProducts: builder.query({
@@ -781,6 +764,27 @@ export const baseApi = createApi({
 				return response;
 			},
 			providesTags: ['AdminVendorProduct'],
+		}),
+
+		adminCreateProduct: builder.mutation({
+			query: ({ productData, image }) => {
+				const formData = new FormData();
+				Object.keys(productData).forEach((key) => {
+					if (key === 'priceRange' || key === 'features' || key === 'tags') {
+						formData.append(key, JSON.stringify(productData[key]));
+					} else {
+						formData.append(key, productData[key]);
+					}
+				});
+				if (image) formData.append('image', image);
+
+				return {
+					url: '/admin/products',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['AdminProduct'],
 		}),
 
 		adminCreateProductForVendor: builder.mutation({
@@ -950,7 +954,14 @@ export const baseApi = createApi({
 			},
 			invalidatesTags: ['VendorProfile', 'Vendor'],
 		}),
-
+		updateVendor: builder.mutation({
+			query: ({ vendorId, vendorData }) => ({
+				url: `/admin/vendors/${vendorId}`,
+				method: 'PUT',
+				body: vendorData,
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
 		getVendorDashboard: builder.query({
 			query: (period = 'month') => `/vendors/dashboard?period=${period}`,
 			providesTags: ['VendorDashboard'],
@@ -1825,6 +1836,34 @@ export const baseApi = createApi({
 				body: { url },
 			}),
 			invalidatesTags: ['Upload'],
+		}),
+
+		adminGetAllVendors: builder.query({
+			query: () => 'vendors',
+			providesTags: ['Vendor'],
+		}),
+
+		adminUpdateVendor: builder.mutation({
+			query: ({ vendorId, vendorData }) => ({
+				url: `/admin/vendors/${vendorId}`,
+				method: 'PUT',
+				body: vendorData,
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
+		adminDeleteVendor: builder.mutation({
+			query: (vendorId) => ({
+				url: `/admin/vendors/${vendorId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
+		deleteVendor: builder.mutation({
+			query: (vendorId) => ({
+				url: `/admin/vendors/${vendorId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['AdminVendor', 'Vendor'],
 		}),
 	}),
 });

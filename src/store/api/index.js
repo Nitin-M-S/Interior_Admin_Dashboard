@@ -79,6 +79,7 @@ export const {
 	useAdminCreateCategoryMutation,
 	useAdminUpdateCategoryMutation,
 	useAdminDeleteCategoryMutation,
+	useAdminCreateProductMutation,
 
 	// ============= VENDOR HOOKS =============
 	useGetAllVendorsQuery,
@@ -166,6 +167,7 @@ export const {
 	useGetPendingReviewsQuery,
 	useApproveReviewMutation,
 	useRejectReviewMutation,
+	useUpdateVendorMutation,
 
 	// ============= ORDER HOOKS =============
 	useCreateOrderMutation,
@@ -181,6 +183,12 @@ export const {
 	useUploadImageMutation,
 	useUploadDocumentMutation,
 	useDeleteFileMutation,
+
+	useAdminGetAllVendorsQuery,
+	useDeleteVendorMutation,
+	useAdminUpdateVendorMutation,
+	useAdminDeleteVendorMutation,
+	useUpdateVendorStatusMutation,
 } = baseApi;
 
 // ============= GROUPED HOOKS FOR BETTER ORGANIZATION =============
@@ -213,6 +221,7 @@ export const adminHooks = {
 	useAdminGetVendorByIdQuery,
 	useAdminCreateVendorMutation,
 	useAdminUpdateVendorStatusMutation,
+
 	useAdminGetPendingVendorsQuery,
 	useAdminApproveVendorMutation,
 	useAdminRejectVendorMutation,

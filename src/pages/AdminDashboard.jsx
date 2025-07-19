@@ -64,7 +64,11 @@ const AdminDashboard = () => {
 	const stats = useMemo(() => statsRes?.data || {}, [statsRes]);
 	const vendors = useMemo(() => vRes?.data?.vendors || [], [vRes]);
 	const products = useMemo(() => pRes?.data?.products || [], [pRes]);
-	const categories = cRes?.data || [];
+	const cat = useMemo(() => cRes?.data || [], [cRes]);
+
+	const categories = useMemo(() => {
+		return cat.filter((cat) => cat.categoryType === 'platform');
+	}, [cat]);
 
 	// Platform overview numbers
 	const platformStats = useMemo(
@@ -122,17 +126,17 @@ const AdminDashboard = () => {
 				color: 'text-purple-600',
 				bgColor: 'bg-purple-50',
 			},
-			{
-				title: 'Platform Messages',
-				value: (stats.totalMessages || 0).toString(),
-				change: calculatePercentageChange(
-					stats.totalMessages || 0,
-					prev.messages || 0
-				),
-				icon: MessageSquare,
-				color: 'text-orange-600',
-				bgColor: 'bg-orange-50',
-			},
+			// {
+			// 	title: 'Platform Messages',
+			// 	value: (stats.totalMessages || 0).toString(),
+			// 	change: calculatePercentageChange(
+			// 		stats.totalMessages || 0,
+			// 		prev.messages || 0
+			// 	),
+			// 	icon: MessageSquare,
+			// 	color: 'text-orange-600',
+			// 	bgColor: 'bg-orange-50',
+			// },
 		];
 	}, [vendors.length, products.length, categories.length, stats]);
 
@@ -234,7 +238,7 @@ const AdminDashboard = () => {
 						platform overview.
 					</p>
 				</div>
-				<div className="flex space-x-3">
+				{/* <div className="flex space-x-3">
 					<Button
 						variant="outline"
 						size="sm"
@@ -244,7 +248,7 @@ const AdminDashboard = () => {
 					<Button size="sm" onClick={() => handleQuickAction('add-vendor')}>
 						<Plus className="w-4 h-4 mr-2" /> Add New Vendor
 					</Button>
-				</div>
+				</div> */}
 			</div>
 
 			{/* Stats Cards */}
@@ -277,7 +281,7 @@ const AdminDashboard = () => {
 			</div>
 
 			{/* Platform Overview Card */}
-			<Card className="border-0 shadow-sm">
+			{/* <Card className="border-0 shadow-sm">
 				<CardHeader className="pb-3">
 					<div className="flex items-center justify-between">
 						<CardTitle className="text-lg font-semibold">
@@ -324,7 +328,7 @@ const AdminDashboard = () => {
 						</div>
 					</div>
 				</CardContent>
-			</Card>
+			</Card> */}
 
 			{/* Main Grid */}
 			<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -367,7 +371,7 @@ const AdminDashboard = () => {
 												<p className="text-sm text-gray-600">{act.vendor}</p>
 											</div>
 										</div>
-										<div className="flex items-center space-x-3">
+										{/* <div className="flex items-center space-x-3">
 											<Badge
 												variant={
 													act.status === 'active'
@@ -379,7 +383,7 @@ const AdminDashboard = () => {
 												{act.status}
 											</Badge>
 											<span className="text-sm text-gray-500">{act.time}</span>
-										</div>
+										</div> */}
 									</div>
 								))}
 							</div>
@@ -414,11 +418,6 @@ const AdminDashboard = () => {
 									<div key={v.id} className="flex items-center justify-between">
 										<div className="flex items-center space-x-3">
 											<div className="relative">
-												<div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center absolute -top-1 -left-1 z-10">
-													<span className="text-xs font-medium text-blue-600">
-														{index + 1}
-													</span>
-												</div>
 												<Avatar className="w-10 h-10">
 													<img
 														src={v.image}
@@ -435,14 +434,6 @@ const AdminDashboard = () => {
 												</p>
 											</div>
 										</div>
-										<div className="text-right">
-											<Badge
-												variant={
-													v.status === 'Active' ? 'default' : 'secondary'
-												}>
-												{v.status}
-											</Badge>
-										</div>
 									</div>
 								))}
 							</div>
@@ -452,7 +443,7 @@ const AdminDashboard = () => {
 			</div>
 
 			{/* Quick Actions */}
-			<Card>
+			{/* <Card>
 				<CardHeader>
 					<CardTitle>Quick Actions</CardTitle>
 				</CardHeader>
@@ -488,7 +479,7 @@ const AdminDashboard = () => {
 						</Button>
 					</div>
 				</CardContent>
-			</Card>
+			</Card> */}
 		</div>
 	);
 };

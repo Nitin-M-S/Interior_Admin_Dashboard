@@ -294,7 +294,7 @@ const AdminListVendors = () => {
 									className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
 									<div className="flex justify-between items-start">
 										<div className="flex-1">
-											<div className="flex items-center gap-3 mb-2">
+											{/* <div className="flex items-center gap-3 mb-2">
 												<h3 className="font-medium text-lg">{vendor.name}</h3>
 												<Badge
 													variant={
@@ -306,7 +306,7 @@ const AdminListVendors = () => {
 													}>
 													{vendor.status}
 												</Badge>
-											</div>
+											</div> */}
 
 											<div className="space-y-1 text-sm text-gray-600">
 												<div className="flex items-center gap-2">

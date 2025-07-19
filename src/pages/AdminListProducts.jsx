@@ -135,7 +135,7 @@ const ProductViewModal = ({ product, onClose }) => {
 										<Label className="text-sm font-medium text-gray-600">
 											Status
 										</Label>
-										<Badge
+										{/* <Badge
 											className={`ml-2 ${
 												product.status === 'active'
 													? 'bg-green-100 text-green-800'
@@ -144,7 +144,7 @@ const ProductViewModal = ({ product, onClose }) => {
 													: 'bg-yellow-100 text-yellow-800'
 											}`}>
 											{product.status}
-										</Badge>
+										</Badge> */}
 									</div>
 								</div>
 							</div>
@@ -522,7 +522,7 @@ const ProductEditModal = ({ product, onClose, onSave, categories }) => {
 						<Label htmlFor="customizable">Offers customizable packages</Label>
 					</div>
 
-					<div>
+					{/* <div>
 						<Label htmlFor="status">Status</Label>
 						<Select
 							value={formData.status}
@@ -536,7 +536,7 @@ const ProductEditModal = ({ product, onClose, onSave, categories }) => {
 								<SelectItem value="draft">Draft</SelectItem>
 							</SelectContent>
 						</Select>
-					</div>
+					</div> */}
 				</div>
 
 				<div className="flex items-center justify-end space-x-3 p-6 border-t">
@@ -1233,9 +1233,9 @@ const ListProducts = () => {
 
 											{/* Badges and Stats */}
 											<div className="flex flex-wrap gap-2">
-												<Badge {...statusBadge} className="text-xs">
+												{/* <Badge {...statusBadge} className="text-xs">
 													{product.status || 'unknown'}
-												</Badge>
+												</Badge> */}
 
 												{product.rating > 0 && (
 													<Badge variant="outline" className="text-xs">

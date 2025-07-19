@@ -212,6 +212,9 @@ export const baseApi = createApi({
 		'Upload',
 		'Search',
 		'Dashboard',
+
+		'Tag', // ✅ ADD THIS
+		'TagStats',
 	],
 
 	endpoints: (builder) => ({
@@ -766,6 +769,43 @@ export const baseApi = createApi({
 			providesTags: ['AdminVendorProduct'],
 		}),
 
+		// ============= ADMIN CATEGORY CREATION ENDPOINT =============
+		adminCreateCategory: builder.mutation({
+			query: ({ categoryData, image }) => {
+				const formData = new FormData();
+				formData.append('title', categoryData.title);
+				formData.append('description', categoryData.description);
+				formData.append('type', categoryData.type);
+				formData.append('isActive', categoryData.isActive);
+				if (image) {
+					formData.append('image', image);
+				}
+				return {
+					url: '/admin/categories',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['AdminCategory'],
+		}),
+
+		adminUpdateCategory: builder.mutation({
+			query: ({ categoryId, formData }) => ({
+				url: `/admin/categories/${categoryId}`,
+				method: 'PUT',
+				body: formData,
+			}),
+			invalidatesTags: ['AdminCategory'],
+		}),
+
+		adminDeleteCategory: builder.mutation({
+			query: (categoryId) => ({
+				url: `/admin/categories/${categoryId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['AdminCategory'],
+		}),
+
 		adminCreateProduct: builder.mutation({
 			query: ({ productData, image }) => {
 				const formData = new FormData();
@@ -824,41 +864,6 @@ export const baseApi = createApi({
 				return `/admin/categories?${queryParams.toString()}`;
 			},
 			providesTags: ['AdminCategory'],
-		}),
-
-		adminCreateCategory: builder.mutation({
-			query: ({ categoryData, image }) => {
-				const formData = new FormData();
-				Object.entries(categoryData).forEach(([key, value]) => {
-					formData.append(key, value);
-				});
-				if (image) formData.append('image', image);
-				return {
-					url: '/admin/categories',
-					method: 'POST',
-					body: formData,
-				};
-			},
-			invalidatesTags: ['AdminCategory', 'Category'],
-		}),
-
-		adminUpdateCategory: builder.mutation({
-			query: ({ categoryId, formData }) => ({
-				url: `/admin/categories/${categoryId}`,
-				method: 'PUT',
-				body: formData,
-
-				headers: {},
-			}),
-			invalidatesTags: ['AdminCategory'],
-		}),
-
-		adminDeleteCategory: builder.mutation({
-			query: (categoryId) => ({
-				url: `/admin/categories/${categoryId}`,
-				method: 'DELETE',
-			}),
-			invalidatesTags: ['AdminCategory', 'Category'],
 		}),
 
 		// ============= VENDOR ENDPOINTS =============
@@ -1864,6 +1869,76 @@ export const baseApi = createApi({
 				method: 'DELETE',
 			}),
 			invalidatesTags: ['AdminVendor', 'Vendor'],
+		}),
+		updateVendorImages: builder.mutation({
+			query: ({ profileImage, coverImage }) => {
+				const formData = new FormData();
+				if (profileImage) {
+					formData.append('profileImage', profileImage);
+				}
+				if (coverImage) {
+					formData.append('coverImage', coverImage);
+				}
+
+				return {
+					url: '/vendors/profile/images',
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['VendorProfile', 'Vendor'],
+		}),
+		getAvailableTags: builder.query({
+			query: () => '/vendors/tags',
+			providesTags: ['Tag'],
+		}),
+
+		// For Vendors - Get popular tags with usage stats
+		getPopularTags: builder.query({
+			query: () => '/vendors/tags/popular',
+			providesTags: ['Tag', 'TagStats'],
+		}),
+
+		// For Admins - Get all tags with statistics
+		getAllTags: builder.query({
+			query: () => '/admin/tags',
+			providesTags: ['Tag', 'TagStats'],
+		}),
+
+		// For Admins - Add new tag (requires code update)
+		addTag: builder.mutation({
+			query: ({ tagName }) => ({
+				url: '/admin/tags',
+				method: 'POST',
+				body: { tagName },
+			}),
+			invalidatesTags: ['Tag', 'TagStats'],
+		}),
+
+		// For Admins - Get specific tag statistics
+		getTagStats: builder.query({
+			query: (tagName) => `/admin/tags/${tagName}/stats`,
+			providesTags: (result, error, tagName) => [
+				'TagStats',
+				{ type: 'Tag', id: tagName },
+			],
+		}),
+
+		// For Admins - Bulk tag operations (replace/remove)
+		bulkTagOperations: builder.mutation({
+			query: ({ operation, fromTag, toTag, productIds }) => ({
+				url: '/admin/tags/bulk',
+				method: 'POST',
+				body: { operation, fromTag, toTag, productIds },
+			}),
+			invalidatesTags: [
+				'Tag',
+				'TagStats',
+				'Product',
+				'MyProduct',
+				'VendorDashboard',
+				'VendorAnalytics',
+			],
 		}),
 	}),
 });

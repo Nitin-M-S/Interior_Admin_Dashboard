@@ -113,7 +113,7 @@ const AdminAddVendor = () => {
 		'Decorator',
 	];
 
-	const budgetOptions = ['Low', 'Medium', 'High', 'Premium'];
+	const budgetOptions = ['Low', 'Medium', 'High'];
 
 	// Notification helper
 	const addNotification = (notif) => {

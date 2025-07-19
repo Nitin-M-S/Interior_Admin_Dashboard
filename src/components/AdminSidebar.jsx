@@ -27,8 +27,8 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
 
 	const navItems = [
 		{ title: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
-		{ title: 'Admin Settings', href: '/admin/admin-detail', icon: Settings },
-		{ title: 'Views', href: '/admin/views', icon: Eye },
+		// { title: 'Admin Settings', href: '/admin/admin-detail', icon: Settings },
+		// { title: 'Views', href: '/admin/views', icon: Eye },
 
 		{
 			title: 'Category Management',

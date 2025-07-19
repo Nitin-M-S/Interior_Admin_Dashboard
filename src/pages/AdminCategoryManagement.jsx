@@ -50,7 +50,7 @@ import {
 	useAdminGetCategoriesWithVendorQuery,
 	useAdminGetVendorCategoriesQuery,
 	useAdminUpdateCategoryMutation,
-	useAdminUpdateVendorCategoriesMutation, // ✅ Keep only admin mutation
+	useAdminUpdateVendorCategoriesMutation,
 	useGetAllVendorsQuery,
 } from '../store/api';
 
@@ -113,7 +113,11 @@ const AdminCategoryManagement = () => {
 		[vendorCategoriesRes]
 	);
 
-	// ✅ Filter vendors based on search
+	const platformCategories = useMemo(
+		() =>
+			allCategories.filter((category) => category.categoryType === 'platform'),
+		[allCategories]
+	);
 	const filteredVendors = useMemo(
 		() =>
 			vendors.filter(
@@ -131,18 +135,14 @@ const AdminCategoryManagement = () => {
 	// ✅ CATEGORY-ONLY Filter with vendor name support
 	const filteredCategories = useMemo(
 		() =>
-			allCategories.filter(
+			platformCategories.filter(
 				(category) =>
 					category.title.toLowerCase().includes(searchCategory.toLowerCase()) ||
 					category.description
 						.toLowerCase()
-						.includes(searchCategory.toLowerCase()) ||
-					(category.vendorName &&
-						category.vendorName
-							.toLowerCase()
-							.includes(searchCategory.toLowerCase()))
+						.includes(searchCategory.toLowerCase())
 			),
-		[allCategories, searchCategory]
+		[platformCategories, searchCategory]
 	);
 
 	// Notification helper
@@ -439,7 +439,6 @@ const AdminCategoryManagement = () => {
 			<Tabs value={activeTab} onValueChange={setActiveTab}>
 				<TabsList className="grid w-full grid-cols-2">
 					<TabsTrigger value="all-categories">All Categories</TabsTrigger>
-					<TabsTrigger value="vendor-categories">Vendor Categories</TabsTrigger>
 				</TabsList>
 
 				{/* All Categories Tab */}
@@ -493,10 +492,6 @@ const AdminCategoryManagement = () => {
 															<Lock className="h-3 w-3 mr-1" /> Custom
 														</>
 													)}
-												</Badge>
-												<Badge
-													variant={category.isActive ? 'default' : 'secondary'}>
-													{category.isActive ? 'Active' : 'Inactive'}
 												</Badge>
 											</div>
 											<p className="text-sm text-gray-600 mt-1">

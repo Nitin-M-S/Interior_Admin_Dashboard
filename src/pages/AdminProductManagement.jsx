@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox'; // ✅ ADD THIS
 import {
 	Dialog,
 	DialogContent,
@@ -46,6 +47,7 @@ import {
 	useAdminGetAllProductsQuery,
 	useAdminGetCategoriesWithVendorQuery,
 	useAdminUpdateProductMutation,
+	useGetAllTagsQuery,
 	useGetAllVendorsQuery,
 } from '../store/api';
 
@@ -84,7 +86,7 @@ const AdminProductManagement = () => {
 		priceRange: { min: '', max: '', currency: 'INR' },
 		consultationFee: '',
 		features: [''],
-		tags: [''],
+		tags: [], // ✅ CHANGED: Now array of selected tag strings
 		status: 'active',
 		customizablePackages: false,
 	});
@@ -123,13 +125,15 @@ const AdminProductManagement = () => {
 		error: productsError,
 	} = useAdminGetAllProductsQuery({
 		page: 1,
-		limit: 100,
+		limit: 1000, // ✅ INCREASED: Get more products
 	});
 
 	const { data: vendorsRes, isLoading: vendorsLoading } =
 		useGetAllVendorsQuery();
-
 	const { data: categoriesRes } = useAdminGetCategoriesWithVendorQuery();
+
+	// ✅ ADD: Fetch all tags
+	const { data: tagsRes, isLoading: tagsLoading } = useGetAllTagsQuery();
 
 	// Mutations
 	const [createProduct] = useAdminCreateProductMutation();
@@ -148,12 +152,31 @@ const AdminProductManagement = () => {
 
 	const categories = useMemo(() => categoriesRes?.data || [], [categoriesRes]);
 
+	// ✅ FIXED: Only platform categories
 	const filterCategories = useMemo(
 		() => categories.filter((cat) => cat.categoryType === 'platform'),
 		[categories]
 	);
 
-	// Calculate vendor product counts
+	// ✅ ADD: Process tags from API
+	const availableTags = useMemo(() => {
+		if (tagsRes?.data?.tags) {
+			return tagsRes.data.tags.map((tag) => ({
+				name: tag.name,
+				productCount: tag.productCount || 0,
+				vendorCount: tag.vendorCount || 0,
+			}));
+		}
+		return [];
+	}, [tagsRes]);
+
+	// ✅ FIXED: Filter products to only show platform category products
+	const platformCategoryTitles = useMemo(
+		() => filterCategories.map((cat) => cat.title),
+		[filterCategories]
+	);
+
+	// Calculate vendor product counts (only for platform category products)
 	const calculateVendorCounts = useMemo(() => {
 		const counts = {};
 
@@ -164,21 +187,25 @@ const AdminProductManagement = () => {
 			};
 		});
 
+		// ✅ FIXED: Only count products in platform categories
 		allProducts.forEach((product) => {
-			if (product.vendorId && counts[product.vendorId]) {
-				counts[product.vendorId].count++;
-			} else if (product.vendorName) {
-				const vendor = vendors.find((v) => v.name === product.vendorName);
-				if (vendor && counts[vendor._id]) {
-					counts[vendor._id].count++;
+			// Only count if product belongs to a platform category
+			if (platformCategoryTitles.includes(product.category)) {
+				if (product.vendorId && counts[product.vendorId]) {
+					counts[product.vendorId].count++;
+				} else if (product.vendorName) {
+					const vendor = vendors.find((v) => v.name === product.vendorName);
+					if (vendor && counts[vendor._id]) {
+						counts[vendor._id].count++;
+					}
 				}
 			}
 		});
 
 		return counts;
-	}, [allProducts, vendors]);
+	}, [allProducts, vendors, platformCategoryTitles]);
 
-	// Calculate category product counts
+	// Calculate category product counts (only platform categories)
 	const calculateCategoryCounts = useMemo(() => {
 		const counts = {};
 
@@ -189,6 +216,7 @@ const AdminProductManagement = () => {
 			};
 		});
 
+		// ✅ FIXED: Only count products in platform categories
 		allProducts.forEach((product) => {
 			if (product.category && counts[product.category]) {
 				counts[product.category].count++;
@@ -198,9 +226,12 @@ const AdminProductManagement = () => {
 		return counts;
 	}, [allProducts, filterCategories]);
 
-	// Filter products locally
+	// ✅ FIXED: Filter products locally (only platform category products)
 	useEffect(() => {
-		let filtered = [...allProducts];
+		// ✅ CRITICAL: First filter to only include platform category products
+		let filtered = allProducts.filter((product) =>
+			platformCategoryTitles.includes(product.category)
+		);
 
 		if (debouncedSearch.trim()) {
 			const searchLower = debouncedSearch.toLowerCase();
@@ -230,7 +261,14 @@ const AdminProductManagement = () => {
 		}
 
 		setFilteredProducts(filtered);
-	}, [allProducts, debouncedSearch, filterVendor, filterCategory, vendors]);
+	}, [
+		allProducts,
+		debouncedSearch,
+		filterVendor,
+		filterCategory,
+		vendors,
+		platformCategoryTitles,
+	]);
 
 	// Load products when API data arrives
 	useEffect(() => {
@@ -288,7 +326,7 @@ const AdminProductManagement = () => {
 		setTimeout(() => setNotification(null), notif.duration || 3000);
 	};
 
-	// Image upload handler
+	// ✅ FIXED: Image upload handler
 	const handleImageUpload = (e) => {
 		const file = e.target.files[0];
 		if (file) {
@@ -353,7 +391,17 @@ const AdminProductManagement = () => {
 		}
 	};
 
-	// Product submission
+	// ✅ ADD: Tag selection handlers
+	const handleTagToggle = (tagName) => {
+		setProductData((prev) => ({
+			...prev,
+			tags: prev.tags.includes(tagName)
+				? prev.tags.filter((t) => t !== tagName)
+				: [...prev.tags, tagName],
+		}));
+	};
+
+	// ✅ FIXED: Product submission with proper FormData
 	const handleProductSubmit = async () => {
 		if (
 			!productData.name.trim() ||
@@ -369,30 +417,52 @@ const AdminProductManagement = () => {
 		}
 
 		try {
-			if (isEditMode && editingProduct) {
-				const formData = new FormData();
-				formData.append('name', productData.name);
-				formData.append('vendorId', productData.vendorId);
-				formData.append('category', productData.category);
-				formData.append('shortDescription', productData.shortDescription);
-				formData.append('fullDescription', productData.fullDescription);
-				formData.append('priceRange', JSON.stringify(productData.priceRange));
-				formData.append('consultationFee', productData.consultationFee || '0');
-				formData.append(
-					'features',
-					JSON.stringify(productData.features.filter((f) => f.trim()))
-				);
-				formData.append(
-					'tags',
-					JSON.stringify(productData.tags.filter((t) => t.trim()))
-				);
-				formData.append('status', productData.status);
-				formData.append(
-					'customizablePackages',
-					productData.customizablePackages
-				);
-				if (selectedImage) formData.append('image', selectedImage);
+			const formData = new FormData();
 
+			// ✅ FIXED: Add all required fields to FormData
+			formData.append('name', productData.name);
+			formData.append('vendorId', productData.vendorId);
+			formData.append('category', productData.category);
+			formData.append('shortDescription', productData.shortDescription || '');
+			formData.append('fullDescription', productData.fullDescription || '');
+			formData.append('status', productData.status);
+			formData.append(
+				'customizablePackages',
+				productData.customizablePackages.toString()
+			);
+
+			// Handle price range
+			if (productData.priceRange.min)
+				formData.append('priceRange.min', productData.priceRange.min);
+			if (productData.priceRange.max)
+				formData.append('priceRange.max', productData.priceRange.max);
+			formData.append(
+				'priceRange.currency',
+				productData.priceRange.currency || 'INR'
+			);
+
+			// Handle consultation fee
+			if (productData.consultationFee)
+				formData.append('consultationFee', productData.consultationFee);
+
+			// Handle features array
+			const validFeatures = productData.features.filter((f) => f.trim());
+			validFeatures.forEach((feature, index) => {
+				formData.append(`features[${index}]`, feature);
+			});
+
+			// ✅ FIXED: Handle tags array
+			const validTags = productData.tags.filter((t) => t.trim());
+			validTags.forEach((tag, index) => {
+				formData.append(`tags[${index}]`, tag);
+			});
+
+			// ✅ FIXED: Handle image upload
+			if (selectedImage) {
+				formData.append('thumbnail', selectedImage); // ✅ Use 'thumbnail' not 'image'
+			}
+
+			if (isEditMode && editingProduct) {
 				await updateProduct({
 					productId: editingProduct._id,
 					formData,
@@ -403,13 +473,10 @@ const AdminProductManagement = () => {
 					duration: 3000,
 				});
 			} else {
+				// ✅ FIXED: Use proper structure for create
 				await createProduct({
-					productData: {
-						...productData,
-						features: productData.features.filter((f) => f.trim()),
-						tags: productData.tags.filter((t) => t.trim()),
-					},
-					image: selectedImage,
+					productData: Object.fromEntries(formData.entries()),
+					images: { thumbnail: selectedImage },
 				}).unwrap();
 				addNotification({
 					type: 'success',
@@ -422,6 +489,7 @@ const AdminProductManagement = () => {
 			setIsDialogOpen(false);
 			refetchProducts();
 		} catch (error) {
+			console.error('Product submit error:', error);
 			addNotification({
 				type: 'error',
 				message: error.data?.message || 'Failed to save product',
@@ -452,7 +520,7 @@ const AdminProductManagement = () => {
 		}
 	};
 
-	// Edit product
+	// ✅ FIXED: Edit product with proper data mapping
 	const handleEditProduct = (product) => {
 		setEditingProduct(product);
 		setIsEditMode(true);
@@ -468,14 +536,18 @@ const AdminProductManagement = () => {
 				product.features && product.features.length > 0
 					? product.features
 					: [''],
-			tags: product.tags && product.tags.length > 0 ? product.tags : [''],
+			tags: product.tags || [], // ✅ FIXED: Handle tags properly
 			status: product.status || 'active',
 			customizablePackages: product.customizablePackages || false,
 		});
-		// ✅ FIXED: Use proper image URL processing
+
+		// ✅ FIXED: Handle existing product image
 		if (product.thumbnailImage) {
 			setImagePreview(getImageUrl(product.thumbnailImage));
+		} else {
+			setImagePreview(null);
 		}
+		setSelectedImage(null); // Clear selected image for edit
 		setIsDialogOpen(true);
 	};
 
@@ -496,7 +568,7 @@ const AdminProductManagement = () => {
 			priceRange: { min: '', max: '', currency: 'INR' },
 			consultationFee: '',
 			features: [''],
-			tags: [''],
+			tags: [], // ✅ FIXED: Reset tags
 			status: 'active',
 			customizablePackages: false,
 		});
@@ -515,6 +587,13 @@ const AdminProductManagement = () => {
 			minimumFractionDigits: 0,
 		}).format(amount);
 	};
+
+	// ✅ FIXED: Calculate platform category products count
+	const platformCategoryProductsCount = useMemo(() => {
+		return allProducts.filter((product) =>
+			platformCategoryTitles.includes(product.category)
+		).length;
+	}, [allProducts, platformCategoryTitles]);
 
 	// Authentication check
 	if (!isAuthenticated || !admin) {
@@ -541,7 +620,7 @@ const AdminProductManagement = () => {
 			<div className="flex items-center justify-center min-h-screen">
 				<div className="text-center">
 					<RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4" />
-					<p>Loading all products...</p>
+					<p>Loading platform category products...</p>
 				</div>
 			</div>
 		);
@@ -552,9 +631,12 @@ const AdminProductManagement = () => {
 			{/* Header */}
 			<div className="flex justify-between items-center">
 				<div>
-					<h1 className="text-3xl font-bold">Product Management</h1>
+					<h1 className="text-3xl font-bold">Platform Products Management</h1>
 					<p className="text-gray-600">
-						Manage all products across the platform ({allProducts.length} total)
+						{/* ✅ FIXED: Show only platform category products count */}
+						Manage products in platform categories (
+						{platformCategoryProductsCount} platform category products of{' '}
+						{allProducts.length} total)
 					</p>
 				</div>
 				<Button
@@ -575,25 +657,19 @@ const AdminProductManagement = () => {
 				</div>
 			)}
 
-			{/* Debug Info */}
+			{/* ✅ UPDATED: Debug Info for platform categories */}
 			<div className="p-4 bg-gray-100 rounded-md text-sm">
-				<strong>Frontend Filtering Debug:</strong>
+				<strong>Platform Category Filter Debug:</strong>
 				<br />
-				Total Products: {allProducts.length} | Filtered Products:{' '}
-				{filteredProducts.length} | Vendors: {vendors.length}
+				Total Products: {allProducts.length} | Platform Category Products:{' '}
+				{platformCategoryProductsCount} | Filtered Products:{' '}
+				{filteredProducts.length}
+				<br />
+				<strong>Platform Categories:</strong>{' '}
+				{platformCategoryTitles.join(', ')}
 				<br />
 				<strong>Active Filters:</strong> Search: "{debouncedSearch}", Vendor: "
 				{filterVendor}", Category: "{filterCategory}"
-				<br />
-				<strong>Vendor Counts:</strong>
-				{Object.entries(vendorProductCounts)
-					.map(([id, data]) => `${data.name}: ${data.count}`)
-					.join(', ')}
-				<br />
-				<strong>Category Counts:</strong>
-				{Object.entries(categoryProductCounts)
-					.map(([name, data]) => `${name}: ${data.count}`)
-					.join(', ')}
 			</div>
 
 			{/* Notification */}
@@ -615,14 +691,14 @@ const AdminProductManagement = () => {
 				</div>
 			)}
 
-			{/* Stats Cards */}
+			{/* ✅ FIXED: Stats Cards for platform category products */}
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<Card>
 					<CardContent className="p-6">
 						<div className="text-2xl font-bold text-blue-600">
-							{allProducts.length}
+							{platformCategoryProductsCount}
 						</div>
-						<p className="text-sm text-gray-600">Total Products</p>
+						<p className="text-sm text-gray-600">Platform Category Products</p>
 					</CardContent>
 				</Card>
 				<Card>
@@ -640,7 +716,7 @@ const AdminProductManagement = () => {
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<Filter className="h-5 w-5" />
-						Search & Filters (Frontend Only)
+						Search & Filters
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
@@ -676,7 +752,7 @@ const AdminProductManagement = () => {
 									<SelectItem value="all">
 										<div className="flex items-center gap-2">
 											<Users className="h-4 w-4" />
-											All Vendors ({allProducts.length} products)
+											All Vendors ({platformCategoryProductsCount} products)
 										</div>
 									</SelectItem>
 									{vendors.map((vendor) => (
@@ -697,13 +773,13 @@ const AdminProductManagement = () => {
 							</Select>
 							{filterVendor !== 'all' && (
 								<p className="text-xs text-blue-600 mt-1">
-									Showing {filteredProducts.length} products from:{' '}
-									{vendorProductCounts[filterVendor]?.name}
+									Showing {filteredProducts.length} platform category products
+									from: {vendorProductCounts[filterVendor]?.name}
 								</p>
 							)}
 						</div>
 
-						{/* ✅ FIXED: Category Filter with Product Counts */}
+						{/* Category Filter with Product Counts */}
 						<div>
 							<Select
 								value={filterCategory}
@@ -716,13 +792,16 @@ const AdminProductManagement = () => {
 											? 'border-green-500 bg-green-50'
 											: ''
 									}>
-									<SelectValue placeholder="Filter by category" />
+									<SelectValue placeholder="Filter by platform category" />
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="all">
 										<div className="flex items-center gap-2">
 											<Tag className="h-4 w-4" />
-											All Categories ({allProducts.length} products)
+											All Platform Categories ({
+												platformCategoryProductsCount
+											}{' '}
+											products)
 										</div>
 									</SelectItem>
 									{filterCategories.map((category) => (
@@ -762,7 +841,8 @@ const AdminProductManagement = () => {
 			<Card>
 				<CardHeader>
 					<CardTitle>
-						Products ({filteredProducts.length} of {allProducts.length})
+						Platform Category Products ({filteredProducts.length} of{' '}
+						{platformCategoryProductsCount})
 						{filterVendor !== 'all' && (
 							<span className="text-sm font-normal text-blue-600 ml-2">
 								- {vendorProductCounts[filterVendor]?.name} (
@@ -782,19 +862,19 @@ const AdminProductManagement = () => {
 						<div className="text-center py-8">
 							<Package className="h-12 w-12 mx-auto text-gray-400 mb-4" />
 							<h3 className="text-lg font-medium text-gray-900 mb-2">
-								No products found
+								No platform category products found
 							</h3>
 							<p className="text-gray-500">
 								{filterVendor !== 'all'
-									? `No products found for vendor: ${
+									? `No platform category products found for vendor: ${
 											vendorProductCounts[filterVendor]?.name ||
 											'Selected vendor'
 									  }`
 									: filterCategory !== 'all'
-									? `No products found in category: ${filterCategory}`
+									? `No products found in platform category: ${filterCategory}`
 									: searchProduct
 									? 'Try adjusting your search criteria'
-									: 'No products have been created yet'}
+									: 'No products in platform categories have been created yet'}
 							</p>
 							{(filterVendor !== 'all' || filterCategory !== 'all') && (
 								<Button
@@ -811,7 +891,7 @@ const AdminProductManagement = () => {
 								<div
 									key={product._id}
 									className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
-									{/* ✅ FIXED: Product Card with Working Images */}
+									{/* Product Card with Working Images */}
 									<div className="flex gap-4">
 										{/* Product Image */}
 										<div className="w-20 h-20 flex-shrink-0">
@@ -852,15 +932,13 @@ const AdminProductManagement = () => {
 															{getVendorName(product)}
 														</p>
 													</div>
+													{/* ✅ ADD: Platform category indicator */}
+													<Badge
+														variant="outline"
+														className="bg-green-50 text-green-700 border-green-200">
+														Platform Category
+													</Badge>
 												</div>
-												<Badge
-													variant={
-														product.status === 'active'
-															? 'default'
-															: 'secondary'
-													}>
-													{product.status}
-												</Badge>
 											</div>
 
 											{/* Product Details */}
@@ -879,7 +957,6 @@ const AdminProductManagement = () => {
 															<span>{product.category}</span>
 														</div>
 														<div className="flex items-center gap-1">
-															<DollarSign className="h-4 w-4" />
 															<span>
 																{formatCurrency(product.priceRange?.min)} -{' '}
 																{formatCurrency(product.priceRange?.max)}
@@ -931,15 +1008,15 @@ const AdminProductManagement = () => {
 				</CardContent>
 			</Card>
 
-			{/* Create/Edit Product Dialog */}
+			{/* ✅ FIXED: Create/Edit Product Dialog with Tags and Image Upload */}
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-				<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+				<DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle>
 							{isEditMode ? 'Edit Product' : 'Add New Product'}
 						</DialogTitle>
 					</DialogHeader>
-					<div className="space-y-4">
+					<div className="space-y-6">
 						{/* Basic Information */}
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div>
@@ -965,7 +1042,8 @@ const AdminProductManagement = () => {
 										{vendors.map((vendor) => (
 											<SelectItem key={vendor._id} value={vendor._id}>
 												{vendor.name} (
-												{vendorProductCounts[vendor._id]?.count || 0} products)
+												{vendorProductCounts[vendor._id]?.count || 0} platform
+												products)
 											</SelectItem>
 										))}
 									</SelectContent>
@@ -975,14 +1053,14 @@ const AdminProductManagement = () => {
 
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div>
-								<Label htmlFor="category">Category *</Label>
+								<Label htmlFor="category">Platform Category *</Label>
 								<Select
 									value={productData.category}
 									onValueChange={(value) =>
 										handleInputChange('category', value)
 									}>
 									<SelectTrigger>
-										<SelectValue placeholder="Select category" />
+										<SelectValue placeholder="Select platform category" />
 									</SelectTrigger>
 									<SelectContent>
 										{filterCategories.map((category) => (
@@ -1111,49 +1189,71 @@ const AdminProductManagement = () => {
 							</Button>
 						</div>
 
-						{/* Tags */}
+						{/* ✅ FIXED: Tags Selection from Backend */}
 						<div>
-							<Label>Tags</Label>
-							{productData.tags.map((tag, index) => (
-								<div key={index} className="flex gap-2 mb-2">
-									<Input
-										value={tag}
-										onChange={(e) =>
-											handleArrayChange('tags', index, e.target.value)
-										}
-										placeholder="Enter tag"
-									/>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => removeArrayItem('tags', index)}
-										disabled={productData.tags.length === 1}>
-										<X className="h-4 w-4" />
-									</Button>
+							<Label>
+								Tags{' '}
+								{tagsLoading && (
+									<span className="text-sm text-gray-500">(Loading...)</span>
+								)}
+								<span className="text-sm text-gray-500 ml-2">
+									({productData.tags.length} selected)
+								</span>
+							</Label>
+							<div className="border rounded-lg p-4 max-h-48 overflow-y-auto">
+								<div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+									{availableTags.map((tag) => (
+										<div key={tag.name} className="flex items-center space-x-2">
+											<Checkbox
+												id={`tag-${tag.name}`}
+												checked={productData.tags.includes(tag.name)}
+												onCheckedChange={() => handleTagToggle(tag.name)}
+											/>
+											<Label
+												htmlFor={`tag-${tag.name}`}
+												className="text-sm cursor-pointer flex-1">
+												{tag.name}
+												<span className="text-xs text-gray-500 ml-1">
+													({tag.productCount})
+												</span>
+											</Label>
+										</div>
+									))}
 								</div>
-							))}
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={() => addArrayItem('tags')}>
-								<Plus className="h-4 w-4 mr-2" />
-								Add Tag
-							</Button>
+								{availableTags.length === 0 && !tagsLoading && (
+									<p className="text-gray-500 text-sm">No tags available</p>
+								)}
+							</div>
+							{/* Selected Tags Display */}
+							{productData.tags.length > 0 && (
+								<div className="mt-2">
+									<p className="text-sm text-gray-600 mb-2">Selected tags:</p>
+									<div className="flex flex-wrap gap-2">
+										{productData.tags.map((tag) => (
+											<Badge
+												key={tag}
+												variant="secondary"
+												className="cursor-pointer"
+												onClick={() => handleTagToggle(tag)}>
+												{tag} <X className="h-3 w-3 ml-1" />
+											</Badge>
+										))}
+									</div>
+								</div>
+							)}
 						</div>
 
-						{/* Image Upload */}
+						{/* ✅ FIXED: Image Upload */}
 						<div>
 							<Label>Product Image</Label>
-							<div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+							<div className="border-2 border-dashed border-gray-300 rounded-lg p-6">
 								<div className="text-center">
 									{imagePreview ? (
 										<div className="relative">
 											<img
 												src={imagePreview}
 												alt="Preview"
-												className="max-h-48 mx-auto rounded-lg"
+												className="max-h-64 mx-auto rounded-lg border"
 											/>
 											<Button
 												type="button"
@@ -1169,8 +1269,8 @@ const AdminProductManagement = () => {
 										</div>
 									) : (
 										<div>
-											<ImageIcon className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-											<p className="text-gray-500">
+											<ImageIcon className="h-16 w-16 mx-auto text-gray-400 mb-4" />
+											<p className="text-gray-600 mb-2">
 												Click to upload or drag and drop
 											</p>
 											<p className="text-sm text-gray-400">
@@ -1186,17 +1286,22 @@ const AdminProductManagement = () => {
 										id="image-upload"
 									/>
 									<Label htmlFor="image-upload" className="cursor-pointer">
-										<Button type="button" variant="outline" className="mt-2">
+										<Button type="button" variant="outline" className="mt-4">
 											<Upload className="h-4 w-4 mr-2" />
-											Upload Image
+											{selectedImage ? 'Change Image' : 'Upload Image'}
 										</Button>
 									</Label>
+									{selectedImage && (
+										<p className="text-sm text-green-600 mt-2">
+											New image selected: {selectedImage.name}
+										</p>
+									)}
 								</div>
 							</div>
 						</div>
 
 						{/* Customizable Packages */}
-						<div className="flex items-center space-x-2">
+						{/* <div className="flex items-center space-x-2">
 							<Switch
 								id="customizable"
 								checked={productData.customizablePackages}
@@ -1205,24 +1310,24 @@ const AdminProductManagement = () => {
 								}
 							/>
 							<Label htmlFor="customizable">Customizable Packages</Label>
-						</div>
+						</div> */}
 					</div>
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setIsDialogOpen(false)}>
 							Cancel
 						</Button>
-						<Button onClick={handleProductSubmit}>
+						<Button onClick={handleProductSubmit} disabled={tagsLoading}>
 							{isEditMode ? 'Update Product' : 'Create Product'}
 						</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
 
-			{/* ✅ FIXED: View Product Dialog with Proper Image Display */}
+			{/* View Product Dialog */}
 			<Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
 				<DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
 					<DialogHeader>
-						<DialogTitle>Product Details</DialogTitle>
+						<DialogTitle>Product Details (Platform Category)</DialogTitle>
 					</DialogHeader>
 					{viewingProduct && (
 						<div className="space-y-6">
@@ -1255,7 +1360,14 @@ const AdminProductManagement = () => {
 										<h3 className="font-semibold text-lg">
 											{viewingProduct.name}
 										</h3>
-										<Badge variant="default">{viewingProduct.status}</Badge>
+										<div className="flex items-center gap-2 mt-2">
+											<Badge variant="default">{viewingProduct.status}</Badge>
+											<Badge
+												variant="outline"
+												className="bg-green-50 text-green-700 border-green-200">
+												Platform Category
+											</Badge>
+										</div>
 									</div>
 									<div className="grid grid-cols-2 gap-4 text-sm">
 										<div>
@@ -1315,6 +1427,7 @@ const AdminProductManagement = () => {
 									</div>
 								)}
 
+							{/* ✅ ADD: Display tags in view modal */}
 							{viewingProduct.tags && viewingProduct.tags.length > 0 && (
 								<div>
 									<h4 className="font-medium mb-2">Tags</h4>

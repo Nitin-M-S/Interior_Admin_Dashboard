@@ -189,6 +189,13 @@ export const {
 	useAdminUpdateVendorMutation,
 	useAdminDeleteVendorMutation,
 	useUpdateVendorStatusMutation,
+	useUpdateVendorImagesMutation,
+	useGetAvailableTagsQuery,
+	useGetPopularTagsQuery,
+	useGetAllTagsQuery,
+	useAddTagMutation,
+	useGetTagStatsQuery,
+	useBulkTagOperationsMutation,
 } = baseApi;
 
 // ============= GROUPED HOOKS FOR BETTER ORGANIZATION =============

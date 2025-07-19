@@ -19,6 +19,7 @@ import {
 	EyeOff,
 	Image as ImageIcon,
 	RefreshCw,
+	Star,
 	X,
 } from 'lucide-react';
 import React, { useMemo, useRef, useState } from 'react';
@@ -43,12 +44,12 @@ const AdminAddVendor = () => {
 	const [notification, setNotification] = useState(null);
 	const [showPassword, setShowPassword] = useState(false);
 
-	// ✅ ENHANCED: Form state with password field
+	// ✅ UPDATED: Removed categories from form state
 	const [formData, setFormData] = useState({
 		title: '',
 		name: '',
 		email: '',
-		password: '', // ✅ ADDED: Password field
+		password: '',
 		phone: '',
 		professionType: '',
 		license: '',
@@ -57,7 +58,7 @@ const AdminAddVendor = () => {
 		pincode: '',
 		budgetLevel: '',
 		languages: [],
-		categories: [],
+		// ✅ REMOVED: categories array - will be auto-assigned
 	});
 
 	// Image upload states
@@ -76,7 +77,7 @@ const AdminAddVendor = () => {
 		coverImage: false,
 	});
 
-	// ✅ Filter platform categories from all categories
+	// ✅ Filter platform categories from all categories (for display only)
 	const platformCategories = useMemo(() => {
 		if (!categoriesRes?.data) return [];
 
@@ -139,17 +140,9 @@ const AdminAddVendor = () => {
 		}));
 	};
 
-	// Handle category selection
-	const handleCategoryChange = (categoryTitle) => {
-		setFormData((prev) => ({
-			...prev,
-			categories: prev.categories.includes(categoryTitle)
-				? prev.categories.filter((c) => c !== categoryTitle)
-				: [...prev.categories, categoryTitle],
-		}));
-	};
+	// ✅ REMOVED: handleCategoryChange function - no longer needed
 
-	// ✅ ENHANCED: Password validation helper
+	// ✅ Password validation helper
 	const validatePassword = (password) => {
 		const errors = [];
 		if (password.length < 6) {
@@ -303,11 +296,11 @@ const AdminAddVendor = () => {
 		</div>
 	);
 
-	// ✅ ENHANCED: Handle form submission with password validation
+	// ✅ UPDATED: Handle form submission without category validation
 	const handleSubmit = async (e) => {
 		e.preventDefault();
 
-		// ✅ ENHANCED: Validate required fields including password
+		// ✅ UPDATED: Removed category validation - categories auto-assigned
 		if (!formData.name || !formData.email || !formData.password) {
 			addNotification({
 				type: 'error',
@@ -317,7 +310,7 @@ const AdminAddVendor = () => {
 			return;
 		}
 
-		// ✅ ENHANCED: Validate password strength
+		// ✅ Password validation
 		const passwordErrors = validatePassword(formData.password);
 		if (passwordErrors.length > 0) {
 			addNotification({
@@ -328,24 +321,15 @@ const AdminAddVendor = () => {
 			return;
 		}
 
-		if (formData.categories.length === 0) {
-			addNotification({
-				type: 'error',
-				message: 'Please select at least one category',
-				duration: 3000,
-			});
-			return;
-		}
-
 		try {
 			// Create FormData for file upload
 			const formDataToSend = new FormData();
 
-			// ✅ ENHANCED: Add all required fields including password
+			// ✅ Add all required fields including password
 			formDataToSend.append('name', formData.name);
 			formDataToSend.append('title', formData.title || 'Professional');
 			formDataToSend.append('email', formData.email);
-			formDataToSend.append('password', formData.password); // ✅ ADDED: Password field
+			formDataToSend.append('password', formData.password);
 			formDataToSend.append('phone', formData.phone || '');
 			formDataToSend.append(
 				'professionType',
@@ -367,10 +351,7 @@ const AdminAddVendor = () => {
 				formDataToSend.append(`languages[${index}]`, lang);
 			});
 
-			// Add selected platform categories
-			formData.categories.forEach((category, index) => {
-				formDataToSend.append(`categories[${index}]`, category);
-			});
+			// ✅ REMOVED: Category assignment - backend will auto-assign all platform categories
 
 			// Add other required arrays with defaults
 			formDataToSend.append('credentials[0]', 'Professional Certification');
@@ -386,22 +367,24 @@ const AdminAddVendor = () => {
 				formDataToSend.append('coverImage', imageFiles.coverImage);
 			}
 
-			console.log('Sending vendor data with files and password...');
+			console.log(
+				'Sending vendor data - all platform categories will be auto-assigned...'
+			);
 
 			const result = await createVendor(formDataToSend).unwrap();
 
 			addNotification({
 				type: 'success',
-				message: 'Vendor created successfully with login credentials!',
+				message: `Vendor created successfully with access to all ${platformCategories.length} platform categories!`,
 				duration: 5000,
 			});
 
-			// ✅ ENHANCED: Reset form including password
+			// ✅ UPDATED: Reset form without categories
 			setFormData({
 				title: '',
 				name: '',
 				email: '',
-				password: '', // ✅ ADDED: Reset password
+				password: '',
 				phone: '',
 				professionType: '',
 				license: '',
@@ -410,7 +393,7 @@ const AdminAddVendor = () => {
 				pincode: '',
 				budgetLevel: '',
 				languages: [],
-				categories: [],
+				// ✅ REMOVED: categories reset - not needed
 			});
 			setImageFiles({ profileImage: null, coverImage: null });
 			setImagePreviews({ profileImage: null, coverImage: null });
@@ -507,7 +490,7 @@ const AdminAddVendor = () => {
 							</div>
 						</div>
 
-						{/* ✅ ENHANCED: Email and Password fields */}
+						{/* Email and Password fields */}
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div>
 								<Label htmlFor="email">
@@ -653,14 +636,19 @@ const AdminAddVendor = () => {
 							/>
 						</div>
 
-						{/* Platform Categories Selection */}
+						{/* ✅ REPLACED: Auto-assigned Platform Categories Display */}
 						<div>
-							<Label>
-								Platform Categories <span className="text-red-500">*</span>
+							<Label className="flex items-center">
+								<Star className="h-4 w-4 mr-2 text-yellow-500" />
+								Platform Categories
+								<Badge variant="secondary" className="ml-2">
+									Auto-assigned: All Categories
+								</Badge>
 							</Label>
 							<p className="text-sm text-gray-600 mb-3">
-								Select from available platform categories (
-								{platformCategories.length} total)
+								This vendor will automatically have access to all{' '}
+								{platformCategories.length} platform categories. No selection
+								required - maximum flexibility for showcasing services!
 							</p>
 
 							{categoriesLoading ? (
@@ -668,52 +656,43 @@ const AdminAddVendor = () => {
 									<RefreshCw className="h-5 w-5 animate-spin mr-2" />
 									Loading categories...
 								</div>
-							) : platformCategories.length === 0 ? (
-								<div className="text-center p-4 text-gray-500">
-									No platform categories available
-								</div>
 							) : (
-								<div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-h-48 overflow-y-auto border rounded-lg p-3">
-									{platformCategories.map((category) => (
-										<div
-											key={category._id || category.id}
-											className="flex items-center space-x-2">
-											<Checkbox
-												id={category._id || category.id}
-												checked={formData.categories.includes(category.title)}
-												onCheckedChange={() =>
-													handleCategoryChange(category.title)
-												}
-											/>
-											<Label
-												htmlFor={category._id || category.id}
-												className="text-sm cursor-pointer">
+								<div className="border rounded-lg p-4 bg-green-50">
+									<div className="flex items-center mb-3">
+										<CheckCircle className="h-5 w-5 text-green-500 mr-2" />
+										<span className="font-medium text-green-700">
+											All {platformCategories.length} platform categories will
+											be automatically assigned:
+										</span>
+									</div>
+									<div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+										{platformCategories.map((category) => (
+											<Badge
+												key={category._id || category.id}
+												variant="outline"
+												className="justify-start border-green-200 text-green-700 bg-green-50">
+												<Star className="h-3 w-3 mr-1" />
 												{category.title}
-											</Label>
-										</div>
-									))}
+											</Badge>
+										))}
+									</div>
 								</div>
 							)}
 
-							{/* Selected Categories Display */}
-							{formData.categories.length > 0 && (
-								<div className="flex flex-wrap gap-2 mt-3">
-									{formData.categories.map((category, index) => (
-										<Badge
-											key={index}
-											variant="secondary"
-											className="px-3 py-1">
-											{category}
-											<button
-												type="button"
-												onClick={() => handleCategoryChange(category)}
-												className="ml-2 text-red-500 hover:text-red-700">
-												×
-											</button>
-										</Badge>
-									))}
+							<div className="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+								<div className="flex items-start">
+									<AlertCircle className="h-4 w-4 text-blue-500 mr-2 mt-0.5" />
+									<div className="text-sm text-blue-700">
+										<p className="font-medium">
+											Why auto-assign all categories?
+										</p>
+										<p>
+											This gives vendors maximum flexibility to showcase their
+											work across all service areas and reach more customers.
+										</p>
+									</div>
 								</div>
-							)}
+							</div>
 						</div>
 
 						{/* Languages */}
@@ -764,12 +743,21 @@ const AdminAddVendor = () => {
 							/>
 						</div>
 
-						{/* ✅ ENHANCED: Login Credentials Info Box */}
+						{/* Login Credentials Info Box */}
 						<Card className="bg-blue-50 border-blue-200">
 							<CardContent className="pt-6">
 								<div className="flex items-start space-x-3">
 									<div className="flex-shrink-0">
 										<CheckCircle className="h-5 w-5 text-blue-600 mt-0.5" />
+									</div>
+									<div className="text-sm text-blue-800">
+										<p className="font-medium mb-1">
+											Login Credentials Created
+										</p>
+										<p>
+											The vendor will be able to log in immediately using their
+											email and the password you set above.
+										</p>
 									</div>
 								</div>
 							</CardContent>
@@ -785,7 +773,7 @@ const AdminAddVendor = () => {
 										title: '',
 										name: '',
 										email: '',
-										password: '', // ✅ ADDED: Reset password
+										password: '',
 										phone: '',
 										professionType: '',
 										license: '',
@@ -794,7 +782,7 @@ const AdminAddVendor = () => {
 										pincode: '',
 										budgetLevel: '',
 										languages: [],
-										categories: [],
+										// ✅ REMOVED: categories reset
 									});
 									setImageFiles({ profileImage: null, coverImage: null });
 									setImagePreviews({ profileImage: null, coverImage: null });
@@ -808,7 +796,7 @@ const AdminAddVendor = () => {
 										Creating Vendor...
 									</>
 								) : (
-									'Create Vendor with Login'
+									'Create Vendor with All Categories'
 								)}
 							</Button>
 						</div>

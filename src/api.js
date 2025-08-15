@@ -1,5 +1,3 @@
-// src/api.js
-
 import { initializeApp } from 'firebase/app';
 import {
 	createUserWithEmailAndPassword,
@@ -11,16 +9,16 @@ import {
 } from 'firebase/auth';
 
 const firebaseConfig = {
-	apiKey: 'AIzaSyCwtyXKdHiKUqx8MWQkTsO4Y3pDIRQyWco',
-	authDomain: 'interiordesign-ee9cf.firebaseapp.com',
-	projectId: 'interiordesign-ee9cf',
-	storageBucket: 'interiordesign-ee9cf.firebasestorage.app',
-	messagingSenderId: '177990601301',
-	appId: '1:177990601301:web:ecbe459a5031449eb8e2dc',
-	measurementId: 'G-J4M8SENQHL',
+	apiKey: "AIzaSyBszSZPPLrdRqWR9K8JJoZt3VAcd5Kg4fo",
+	authDomain: "interior-design-aa76a.firebaseapp.com",
+	databaseURL: "https://interior-design-aa76a-default-rtdb.firebaseio.com",
+	projectId: "interior-design-aa76a",
+	storageBucket: "interior-design-aa76a.firebasestorage.app",
+	messagingSenderId: "749858805005",
+	appId: "1:749858805005:web:2a57200a138e26979ecc44",
+	measurementId: "G-157KHMWN7K"
 };
 
-// Initialize Firebase
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
@@ -224,8 +222,7 @@ const apiRequest = async (
 			if (retryCount < 3) {
 				const backoffDelay = retryDelay * Math.pow(2, retryCount);
 				console.warn(
-					`Rate limited. Retrying after ${
-						backoffDelay / 1000
+					`Rate limited. Retrying after ${backoffDelay / 1000
 					} seconds... (attempt ${retryCount + 1}/3)`
 				);
 
@@ -509,9 +506,8 @@ export const vendorsAPI = {
 			if (filters.rating) queryParams.append('rating', filters.rating);
 			if (filters.search) queryParams.append('search', filters.search);
 
-			const endpoint = `/vendors${
-				queryParams.toString() ? '?' + queryParams.toString() : ''
-			}`;
+			const endpoint = `/vendors${queryParams.toString() ? '?' + queryParams.toString() : ''
+				}`;
 			const response = await apiRequest(endpoint, {}, 0, 2); // Medium priority
 
 			if (response.data?.vendors && Array.isArray(response.data.vendors)) {
@@ -987,9 +983,8 @@ export const productsAPI = {
 			if (filters.page) queryParams.append('page', filters.page);
 			if (filters.limit) queryParams.append('limit', filters.limit);
 
-			const endpoint = `/products${
-				queryParams.toString() ? '?' + queryParams.toString() : ''
-			}`;
+			const endpoint = `/products${queryParams.toString() ? '?' + queryParams.toString() : ''
+				}`;
 			const response = await apiRequest(endpoint, {}, 0, 2);
 
 			if (response.data?.products) {

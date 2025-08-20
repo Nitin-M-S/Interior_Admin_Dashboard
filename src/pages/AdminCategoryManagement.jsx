@@ -868,6 +868,8 @@ const AdminCategoryManagement = () => {
 									<SelectItem value="room">Room</SelectItem>
 									<SelectItem value="service">Service</SelectItem>
 									<SelectItem value="style">Style</SelectItem>
+									<SelectItem value="feature">Feature</SelectItem>
+									<SelectItem value="design">Design</SelectItem>
 									<SelectItem value="other">Other</SelectItem>
 								</SelectContent>
 							</Select>

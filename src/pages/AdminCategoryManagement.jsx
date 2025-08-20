@@ -54,6 +54,8 @@ import {
 	useGetAllVendorsQuery,
 } from '../store/api';
 
+//new
+
 const AdminCategoryManagement = () => {
 	const { isAuthenticated, admin } = useSelector((state) => state.auth);
 

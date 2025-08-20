@@ -475,9 +475,10 @@ const AdminProductManagement = () => {
 			} else {
 				// ✅ FIXED: Use proper structure for create
 				await createProduct({
-					productData: Object.fromEntries(formData.entries()),
+					productData,
 					images: { thumbnail: selectedImage },
 				}).unwrap();
+
 				addNotification({
 					type: 'success',
 					message: 'Product created successfully',
@@ -658,7 +659,7 @@ const AdminProductManagement = () => {
 			)}
 
 			{/* ✅ UPDATED: Debug Info for platform categories */}
-			<div className="p-4 bg-gray-100 rounded-md text-sm">
+			{/* <div className="p-4 bg-gray-100 rounded-md text-sm">
 				<strong>Platform Category Filter Debug:</strong>
 				<br />
 				Total Products: {allProducts.length} | Platform Category Products:{' '}
@@ -670,16 +671,15 @@ const AdminProductManagement = () => {
 				<br />
 				<strong>Active Filters:</strong> Search: "{debouncedSearch}", Vendor: "
 				{filterVendor}", Category: "{filterCategory}"
-			</div>
+			</div> */}
 
 			{/* Notification */}
 			{notification && (
 				<div
-					className={`p-4 rounded-md border-l-4 ${
-						notification.type === 'success'
-							? 'bg-green-50 border-green-400 text-green-700'
-							: 'bg-red-50 border-red-400 text-red-700'
-					}`}>
+					className={`p-4 rounded-md border-l-4 ${notification.type === 'success'
+						? 'bg-green-50 border-green-400 text-green-700'
+						: 'bg-red-50 border-red-400 text-red-700'
+						}`}>
 					<div className="flex items-center">
 						{notification.type === 'success' ? (
 							<CheckCircle className="h-5 w-5 mr-3" />
@@ -866,15 +866,14 @@ const AdminProductManagement = () => {
 							</h3>
 							<p className="text-gray-500">
 								{filterVendor !== 'all'
-									? `No platform category products found for vendor: ${
-											vendorProductCounts[filterVendor]?.name ||
-											'Selected vendor'
-									  }`
+									? `No platform category products found for vendor: ${vendorProductCounts[filterVendor]?.name ||
+									'Selected vendor'
+									}`
 									: filterCategory !== 'all'
-									? `No products found in platform category: ${filterCategory}`
-									: searchProduct
-									? 'Try adjusting your search criteria'
-									: 'No products in platform categories have been created yet'}
+										? `No products found in platform category: ${filterCategory}`
+										: searchProduct
+											? 'Try adjusting your search criteria'
+											: 'No products in platform categories have been created yet'}
 							</p>
 							{(filterVendor !== 'all' || filterCategory !== 'all') && (
 								<Button
@@ -1244,7 +1243,7 @@ const AdminProductManagement = () => {
 						</div>
 
 						{/* ✅ FIXED: Image Upload */}
-						<div>
+						{/* <div>
 							<Label>Product Image</Label>
 							<div className="border-2 border-dashed border-gray-300 rounded-lg p-6">
 								<div className="text-center">
@@ -1298,7 +1297,74 @@ const AdminProductManagement = () => {
 									)}
 								</div>
 							</div>
+						</div> */}
+						{/* ✅ FIXED: Image Upload */}
+						<div>
+							<Label>Product Image</Label>
+							<div className="border-2 border-dashed border-gray-300 rounded-lg p-6">
+								<div className="text-center">
+									{imagePreview ? (
+										<div className="relative">
+											<img
+												src={imagePreview}
+												alt="Preview"
+												className="max-h-64 mx-auto rounded-lg border"
+											/>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												onClick={() => {
+													setImagePreview(null);
+													setSelectedImage(null);
+												}}
+												className="absolute top-2 right-2"
+											>
+												<X className="h-4 w-4" />
+											</Button>
+										</div>
+									) : (
+										<div>
+											<ImageIcon className="h-16 w-16 mx-auto text-gray-400 mb-4" />
+											<p className="text-gray-600 mb-2">
+												Click to upload or drag and drop
+											</p>
+											<p className="text-sm text-gray-400">PNG, JPG, GIF up to 5MB</p>
+										</div>
+									)}
+
+									{/* Hidden file input */}
+									<Input
+										type="file"
+										accept="image/*"
+										onChange={handleImageUpload}
+										className="hidden"
+										id="image-upload"
+									/>
+
+									{/* Upload button triggers file input manually */}
+									<Button
+										type="button"
+										variant="outline"
+										className="mt-4"
+										onClick={() => {
+											console.log("📸 Upload button clicked!");
+											document.getElementById("image-upload").click();
+										}}
+									>
+										<Upload className="h-4 w-4 mr-2" />
+										{selectedImage ? "Change Image" : "Upload Image"}
+									</Button>
+
+									{selectedImage && (
+										<p className="text-sm text-green-600 mt-2">
+											New image selected: {selectedImage.name}
+										</p>
+									)}
+								</div>
+							</div>
 						</div>
+
 
 						{/* Customizable Packages */}
 						{/* <div className="flex items-center space-x-2">

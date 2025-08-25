@@ -412,10 +412,10 @@ const AdminCategoryManagement = () => {
 						Manage platform categories and vendor category assignments
 					</p>
 				</div>
-				<Button onClick={() => setIsDialogOpen(true)}>
+				{/* <Button onClick={() => setIsDialogOpen(true)}>
 					<Plus className="h-4 w-4 mr-2" />
 					Add Category
-				</Button>
+				</Button> */}
 			</div>
 
 			{/* Notification */}
@@ -439,9 +439,9 @@ const AdminCategoryManagement = () => {
 
 			{/* Tabs */}
 			<Tabs value={activeTab} onValueChange={setActiveTab}>
-				<TabsList className="grid w-full grid-cols-2">
-					<TabsTrigger value="all-categories">All Categories</TabsTrigger>
-				</TabsList>
+				{/* <TabsList className="grid w-full grid-cols-1 ">
+					<TabsTrigger value="all-categories" > All Categories</TabsTrigger>
+				</TabsList> */}
 
 				{/* All Categories Tab */}
 				<TabsContent value="all-categories" className="space-y-6">
@@ -479,7 +479,7 @@ const AdminCategoryManagement = () => {
 										<div className="flex-1">
 											<div className="flex items-center space-x-2">
 												<span className="font-medium">{category.title}</span>
-												<Badge
+												{/* <Badge
 													variant={
 														category.categoryType === 'platform'
 															? 'default'
@@ -494,7 +494,7 @@ const AdminCategoryManagement = () => {
 															<Lock className="h-3 w-3 mr-1" /> Custom
 														</>
 													)}
-												</Badge>
+												</Badge> */}
 											</div>
 											<p className="text-sm text-gray-600 mt-1">
 												{category.description}
@@ -946,7 +946,7 @@ const AdminCategoryManagement = () => {
 								</p>
 							</div>
 							<div>
-								<Label>Status</Label>
+								{/* <Label>Status</Label>
 								<div className="flex items-center space-x-2">
 									<Badge
 										variant={
@@ -964,7 +964,7 @@ const AdminCategoryManagement = () => {
 											? 'Platform'
 											: 'Custom'}
 									</Badge>
-								</div>
+								</div> */}
 							</div>
 							{viewingCategory.vendorName && (
 								<div>

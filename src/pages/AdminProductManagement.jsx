@@ -61,8 +61,7 @@ const AdminProductManagement = () => {
 	const [vendorProductCounts, setVendorProductCounts] = useState({});
 	const [categoryProductCounts, setCategoryProductCounts] = useState({});
 	// Filter states
-	const [searchProduct, setSearchProduct] = useState('');
-	const [filterVendor, setFilterVendor] = useState('all');
+	const [searchProduct, setSearchProduct] = useState(''); const [filterVendor, setFilterVendor] = useState('all');
 	const [filterCategory, setFilterCategory] = useState('all');
 	const [debouncedSearch, setDebouncedSearch] = useState('');
 	// Dialog states
@@ -93,22 +92,21 @@ const AdminProductManagement = () => {
 	});
 
 	// ✅ FIXED: Image URL processing function
-	const getImageUrl = (imagePath) => {
-		if (!imagePath) return null;
+	// const getImageUrl = (imagePath) => {
+	// 	if (!imagePath) return null;
+	// 	// If it's already a full URL, return as is
+	// 	if (imagePath.startsWith('http')) {
+	// 		return imagePath;
+	// 	}
 
-		// If it's already a full URL, return as is
-		if (imagePath.startsWith('http')) {
-			return imagePath;
-		}
+	// 	// If it's a partial Cloudinary path, convert to full URL
+	// 	if (imagePath.startsWith('products/')) {
+	// 		return `https://res.cloudinary.com/dbpjwgvst/image/upload/${imagePath}`;
+	// 	}
 
-		// If it's a partial Cloudinary path, convert to full URL
-		if (imagePath.startsWith('products/')) {
-			return `https://res.cloudinary.com/dbpjwgvst/image/upload/${imagePath}`;
-		}
-
-		// Fallback: assume it's a Cloudinary public ID
-		return `https://res.cloudinary.com/dbpjwgvst/image/upload/${imagePath}`;
-	};
+	// 	// Fallback: assume it's a Cloudinary public ID
+	// 	return `https://res.cloudinary.com/dbpjwgvst/image/upload/${imagePath}`;
+	// };
 
 	// Debounced search
 	useEffect(() => {
@@ -392,7 +390,6 @@ const AdminProductManagement = () => {
 		}
 	};
 
-	// ✅ ADD: Tag selection handlers
 	const handleTagToggle = (tagName) => {
 		setProductData((prev) => ({
 			...prev,
@@ -402,7 +399,6 @@ const AdminProductManagement = () => {
 		}));
 	};
 
-	// ✅ FIXED: Product submission with proper FormData
 	const handleProductSubmit = async () => {
 		if (
 			!productData.name.trim() ||
@@ -420,7 +416,6 @@ const AdminProductManagement = () => {
 		try {
 			const formData = new FormData();
 
-			// ✅ FIXED: Add all required fields to FormData
 			formData.append('name', productData.name);
 			formData.append('vendorId', productData.vendorId);
 			formData.append('category', productData.category);
@@ -460,7 +455,7 @@ const AdminProductManagement = () => {
 
 			// ✅ FIXED: Handle image upload
 			if (selectedImage) {
-				formData.append('thumbnail', selectedImage); // ✅ Use 'thumbnail' not 'image'
+				formData.append('thumbnail', selectedImage);
 			}
 
 			if (isEditMode && editingProduct) {
@@ -473,6 +468,7 @@ const AdminProductManagement = () => {
 					message: 'Product updated successfully',
 					duration: 3000,
 				});
+
 			} else {
 				// ✅ FIXED: Use proper structure for create
 				await createProduct({
@@ -545,7 +541,7 @@ const AdminProductManagement = () => {
 
 		// ✅ FIXED: Handle existing product image
 		if (product.thumbnailImage) {
-			setImagePreview(getImageUrl(product.thumbnailImage));
+			setImagePreview(product.thumbnailImage.url);
 		} else {
 			setImagePreview(null);
 		}
@@ -933,14 +929,14 @@ const removeGalleryItem = (index) => {
 										<div className="w-20 h-20 flex-shrink-0">
 											{product.thumbnailImage ? (
 												<img
-													src={getImageUrl(product.thumbnailImage)}
+													src={product.thumbnailImage.url}
 													alt={product.name}
 													className="w-full h-full object-cover rounded-lg border"
 													onError={(e) => {
 														console.error(
 															'Image load error for:',
 															product.name,
-															getImageUrl(product.thumbnailImage)
+															product.thumbnailImage.url
 														);
 														e.target.style.display = 'none';
 													}}
@@ -1524,13 +1520,13 @@ const removeGalleryItem = (index) => {
 								<div>
 									{viewingProduct.thumbnailImage ? (
 										<img
-											src={getImageUrl(viewingProduct.thumbnailImage)}
+											src={viewingProduct.thumbnailImage.url}
 											alt={viewingProduct.name}
 											className="w-full h-64 object-cover rounded-lg"
 											onError={(e) => {
 												console.error(
 													'View modal image error:',
-													getImageUrl(viewingProduct.thumbnailImage)
+													viewingProduct.thumbnailImage.url
 												);
 												e.target.style.display = 'none';
 											}}

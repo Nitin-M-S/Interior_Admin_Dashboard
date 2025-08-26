@@ -96,43 +96,102 @@ export const getCloudinaryUrl = (publicId, options = {}) => {
 export const processProductsWithImages = (products) => {
 	if (!Array.isArray(products)) return [];
 
-	return products.map((product) => ({
-		...product,
-		imageUrl:
-			product.imageUrl ||
-			getCloudinaryUrl(product.thumbnailImage, {
-				transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-			}),
-		galleryUrls:
-			product.galleryUrls ||
-			product.galleryImages?.map((publicId) =>
-				getCloudinaryUrl(publicId, {
+	return products.map((product) => {
+		let imageUrl = '';
+		if (!product.imageUrl) {
+			if (typeof product.thumbnailImage === 'string') {
+				imageUrl = getCloudinaryUrl(product.thumbnailImage, {
 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-				})
-			) ||
-			[],
-		originalThumbnail: product.thumbnailImage,
-		originalGallery: product.galleryImages,
-	}));
+				});
+			} else if (product.thumbnailImage && typeof product.thumbnailImage === 'object') {
+				if (product.thumbnailImage.public_id) {
+					imageUrl = getCloudinaryUrl(product.thumbnailImage.public_id, {
+						transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+					});
+				} else if (product.thumbnailImage.url) {
+					imageUrl = product.thumbnailImage.url;
+				}
+			}
+		} else {
+			imageUrl = product.imageUrl;
+		}
+
+		let galleryUrls = [];
+		const galleryItems = product.galleryImages || product.gallery || [];
+
+		if (Array.isArray(galleryItems)) {
+			galleryUrls = galleryItems.map((media) => {
+				if (typeof media === 'string') {
+					return getCloudinaryUrl(media, {
+						transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+					});
+				}
+				if (media && typeof media === 'object') {
+					if (media.type === 'video' && media.public_id) {
+						// For videos use a separate function or same with video transforms
+						return getCloudinaryUrl(media.public_id, {
+							resource_type: 'video',
+							transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+						});
+					}
+					if (media.public_id) {
+						// Image object with public_id
+						return getCloudinaryUrl(media.public_id, {
+							transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+						});
+					}
+					if (media.url) {
+						// fallback use raw url
+						return media.url;
+					}
+				}
+				return ''; // fallback empty string if no valid URL
+			}).filter(Boolean);
+		}
+
+		return {
+			...product,
+			imageUrl,
+			galleryUrls,
+		};
+	});
 };
 
 export const processVendorsWithImages = (vendors) => {
 	if (!Array.isArray(vendors)) return [];
 
+	const resolveImageUrl = (image) => {
+		if (!image) return '';
+		if (typeof image === 'string') return getCloudinaryUrl(image, { transforms: '' });
+		if (typeof image === 'object') {
+			// Use public_id if exists first
+			if (image.public_id) return getCloudinaryUrl(image.public_id, { transforms: '' });
+			if (image.url) return image.url;
+		}
+		return '';
+	};
+
 	return vendors.map((vendor) => ({
 		...vendor,
-		profileImageUrl: getCloudinaryUrl(vendor.images?.profileImage, {
-			transforms: 'w_300,h_300,c_fill,q_auto,f_auto',
-		}),
-		coverImageUrl: getCloudinaryUrl(vendor.images?.coverImage, {
-			transforms: 'w_800,h_400,c_fill,q_auto,f_auto',
-		}),
+		profileImageUrl: resolveImageUrl(vendor.images?.profileImage)
+			? getCloudinaryUrl(resolveImageUrl(vendor.images.profileImage), {
+				transforms: 'w_300,h_300,c_fill,q_auto,f_auto',
+			})
+			: '',
+		coverImageUrl: resolveImageUrl(vendor.images?.coverImage)
+			? getCloudinaryUrl(resolveImageUrl(vendor.images.coverImage), {
+				transforms: 'w_800,h_400,c_fill,q_auto,f_auto',
+			})
+			: '',
 		portfolioUrls:
-			vendor.images?.portfolio?.map((img) =>
-				getCloudinaryUrl(img, {
-					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-				})
-			) || [],
+			Array.isArray(vendor.images?.portfolio)
+				? vendor.images.portfolio.map((img) =>
+					getCloudinaryUrl(
+						typeof img === 'string' ? img : (img.public_id || img.url || ''),
+						{ transforms: 'w_400,h_300,c_fill,q_auto,f_auto' }
+					)
+				)
+				: [],
 		originalImages: vendor.images,
 	}));
 };
@@ -807,49 +866,99 @@ export const baseApi = createApi({
 		}),
 
 		adminCreateProduct: builder.mutation({
-			query: ({ productData, image }) => {
+			query: ({ productData, images = {} }) => {
 				const formData = new FormData();
-				Object.keys(productData).forEach((key) => {
-					if (key === 'priceRange' || key === 'features' || key === 'tags') {
-						formData.append(key, JSON.stringify(productData[key]));
-					} else {
-						formData.append(key, productData[key]);
+
+				// Append productData fields using the same pattern as inspirational code
+				Object.entries(productData).forEach(([key, value]) => {
+					if (value !== null && value !== undefined) {
+						if (key === 'priceRange' && typeof value === 'object') {
+							// Handle priceRange object properly
+							if (value.min !== undefined) formData.append('priceRange[min]', value.min);
+							if (value.max !== undefined) formData.append('priceRange[max]', value.max);
+							if (value.currency) formData.append('priceRange[currency]', value.currency);
+						} else if (Array.isArray(value)) {
+							// Handle arrays (features, tags) properly
+							value.forEach((item, index) => {
+								formData.append(`${key}[${index}]`, item);
+							});
+						} else {
+							// Handle primitive values
+							formData.append(key, value.toString());
+						}
 					}
 				});
-				if (image) formData.append('image', image);
+
+				// Append thumbnail image (matching inspirational code structure)
+				if (images.thumbnail) {
+					formData.append('thumbnail', images.thumbnail);
+				}
+
+				// Append gallery images if provided
+				if (images.gallery && images.gallery.length > 0) {
+					Array.from(images.gallery).forEach((file) => {
+						formData.append('gallery', file);
+					});
+				}
 
 				return {
 					url: '/admin/products',
 					method: 'POST',
 					body: formData,
+					// Important: do NOT set Content-Type header explicitly; browser will do it
 				};
 			},
-			invalidatesTags: ['AdminProduct'],
+			invalidatesTags: [
+				'AdminProduct'
+			],
 		}),
-
 		adminCreateProductForVendor: builder.mutation({
 			query: ({ vendorId, productData, images = {} }) => {
+
 				const formData = new FormData();
+
 				Object.entries(productData).forEach(([key, value]) => {
 					if (value !== null && value !== undefined) {
-						if (typeof value === 'object') {
+						if (key === 'priceRange' && typeof value === 'object') {
+							// Handle priceRange object properly
+							if (value.min !== undefined) formData.append('priceRange[min]', value.min);
+							if (value.max !== undefined) formData.append('priceRange[max]', value.max);
+							if (value.currency) formData.append('priceRange[currency]', value.currency);
+						} else if (Array.isArray(value)) {
+							// Handle arrays (features, tags) properly
+							value.forEach((item, index) => {
+								formData.append(`${key}[${index}]`, item);
+							});
+						} else if (typeof value === 'object') {
 							formData.append(key, JSON.stringify(value));
 						} else {
-							formData.append(key, value);
+							// Handle primitive values
+							formData.append(key, value.toString());
 						}
 					}
 				});
-				if (images.thumbnail) formData.append('thumbnail', images.thumbnail);
-				if (images.gallery) {
-					images.gallery.forEach((img) => formData.append('gallery', img));
+
+				if (images.thumbnail) {
+					formData.append('thumbnail', images.thumbnail);
 				}
+
+				if (images.gallery && images.gallery.length > 0) {
+					Array.from(images.gallery).forEach((file) => {
+						formData.append('gallery', file);
+					});
+				}
+
 				return {
 					url: `/admin/vendors/${vendorId}/products`,
 					method: 'POST',
 					body: formData,
+					// Important: do NOT set Content-Type header explicitly; browser will do it
 				};
 			},
-			invalidatesTags: ['AdminVendorProduct', 'Product'],
+			invalidatesTags: [
+				'AdminVendorProduct',
+				'Product',
+			],
 		}),
 
 		// ============= ADMIN CATEGORY MANAGEMENT =============
@@ -875,9 +984,8 @@ export const baseApi = createApi({
 						queryParams.append(key, value);
 					}
 				});
-				return `/vendors${
-					queryParams.toString() ? '?' + queryParams.toString() : ''
-				}`;
+				return `/vendors${queryParams.toString() ? '?' + queryParams.toString() : ''
+					}`;
 			},
 			transformResponse: (response) => {
 				if (response.data?.vendors) {
@@ -1290,9 +1398,8 @@ export const baseApi = createApi({
 						queryParams.append(key, value);
 					}
 				});
-				return `/products${
-					queryParams.toString() ? '?' + queryParams.toString() : ''
-				}`;
+				return `/products${queryParams.toString() ? '?' + queryParams.toString() : ''
+					}`;
 			},
 			transformResponse: (response) => {
 				if (response.data?.products) {

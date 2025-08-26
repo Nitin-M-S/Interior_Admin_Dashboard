@@ -2,6 +2,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox'; // ✅ ADD THIS
+import { Video as VideoIcon } from 'lucide-react';
+
 import {
 	Dialog,
 	DialogContent,
@@ -53,19 +55,16 @@ import {
 
 const AdminProductManagement = () => {
 	const { isAuthenticated, admin } = useSelector((state) => state.auth);
-
 	// FRONTEND-ONLY: Store all products and do filtering locally
 	const [allProducts, setAllProducts] = useState([]);
 	const [filteredProducts, setFilteredProducts] = useState([]);
 	const [vendorProductCounts, setVendorProductCounts] = useState({});
 	const [categoryProductCounts, setCategoryProductCounts] = useState({});
-
 	// Filter states
 	const [searchProduct, setSearchProduct] = useState('');
 	const [filterVendor, setFilterVendor] = useState('all');
 	const [filterCategory, setFilterCategory] = useState('all');
 	const [debouncedSearch, setDebouncedSearch] = useState('');
-
 	// Dialog states
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -75,6 +74,8 @@ const AdminProductManagement = () => {
 	const [notification, setNotification] = useState(null);
 	const [selectedImage, setSelectedImage] = useState(null);
 	const [imagePreview, setImagePreview] = useState(null);
+	const [galleryItems, setGalleryItems] = useState([]);
+
 
 	// Form data
 	const [productData, setProductData] = useState({
@@ -626,6 +627,42 @@ const AdminProductManagement = () => {
 			</div>
 		);
 	}
+
+
+
+	// Handle gallery image upload
+const handleGalleryImageUpload = (e) => {
+  const files = Array.from(e.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setGalleryItems(prev => [...prev, {
+        file,
+        preview: e.target.result,
+        type: 'image'
+      }]);
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
+// Handle gallery video upload
+const handleGalleryVideoUpload = (e) => {
+  const files = Array.from(e.target.files);
+  files.forEach(file => {
+    const preview = URL.createObjectURL(file);
+    setGalleryItems(prev => [...prev, {
+      file,
+      preview,
+      type: 'video'
+    }]);
+  });
+};
+
+// Remove gallery item
+const removeGalleryItem = (index) => {
+  setGalleryItems(prev => prev.filter((_, i) => i !== index));
+};
 
 	return (
 		<div className="space-y-6">
@@ -1364,6 +1401,92 @@ const AdminProductManagement = () => {
 								</div>
 							</div>
 						</div>
+
+
+						   <div>
+        <Label>Product Gallery</Label>
+        <div className="border-2 border-dashed border-gray-300 rounded-lg p-6">
+          <div className="text-center mb-4">
+            <p className="text-gray-600 mb-2">
+              Add multiple images and videos to your product gallery
+            </p>
+            <div className="flex justify-center gap-4">
+              {/* Image Upload Button */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => document.getElementById('gallery-image-upload').click()}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Add Images
+              </Button>
+              
+              {/* Video Upload Button */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => document.getElementById('gallery-video-upload').click()}
+              >
+                <VideoIcon className="h-4 w-4 mr-2" />
+                Add Videos
+              </Button>
+            </div>
+            
+            {/* Hidden file inputs */}
+            <Input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleGalleryImageUpload}
+              className="hidden"
+              id="gallery-image-upload"
+            />
+            <Input
+              type="file"
+              accept="video/*"
+              multiple
+              onChange={handleGalleryVideoUpload}
+              className="hidden"
+              id="gallery-video-upload"
+            />
+          </div>
+          
+          {/* Gallery Preview */}
+          {galleryItems?.length > 0 ? (
+            <div className="grid grid-cols-3 gap-4 mt-4">
+              {galleryItems.map((item, index) => (
+                <div key={index} className="relative group">
+                  {item.type === 'image' ? (
+                    <img
+                      src={item.preview}
+                      alt={`Gallery item ${index + 1}`}
+                      className="w-full h-32 object-cover rounded-lg"
+                    />
+                  ) : (
+                    <video className="w-full h-32 object-cover rounded-lg">
+                      <source src={item.preview} type={item.file.type} />
+                      Your browser does not support the video tag.
+                    </video>
+                  )}
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={() => removeGalleryItem(index)}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-500 text-center py-4">
+              No gallery items added yet.
+            </p>
+          )}
+        </div>
+      </div>
 
 
 						{/* Customizable Packages */}

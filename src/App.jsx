@@ -7,8 +7,8 @@ import {
 	Routes,
 } from 'react-router-dom';
 import AuthGuard from './AuthGuard';
-import AdminLayout from './components/AdminLayout';
-import AdminLogin from './components/AdminLogin';
+import AdminLayout from './components/components/AdminLayout';
+import AdminLogin from './components/components/AdminLogin';
 import ProductDetail from './pages/ProductDetail';
 import { store } from './store';
 

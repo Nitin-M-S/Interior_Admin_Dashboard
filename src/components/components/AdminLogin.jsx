@@ -13,8 +13,8 @@ import { Eye, EyeOff, Lock, User } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { loginSuccess, setSessionChecked } from '../store/slices/authSlice';
-import { clearError } from '../store/slices/uiSlice';
+import { loginSuccess, setSessionChecked } from '../../store/slices/authSlice';
+import { clearError } from '../../store/slices/uiSlice';
 
 const AdminLogin = () => {
 	const [formData, setFormData] = useState({

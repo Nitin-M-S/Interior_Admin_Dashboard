@@ -471,13 +471,12 @@ const AdminProductManagement = () => {
 			console.log('🔍 Submitting Product Data:', productDataPayload, thumbnailImage, galleryFiles);
 
 			if (isEditMode && editingProduct) {
-				// Update existing product
 				const result = await updateProduct({
 					productId: editingProduct._id,
 					productData: productDataPayload,
 					images: {
 						thumbnail: thumbnailImage,
-						gallery: galleryFiles.map(item => item.file)
+						gallery: galleryFiles?.map(item => item.file),
 					},
 				}).unwrap();
 
@@ -489,7 +488,6 @@ const AdminProductManagement = () => {
 					duration: 3000,
 				});
 			} else {
-				// Create new product - consistent with inspirational code structure
 				const result = await createProduct({
 					productData: productDataPayload,
 					images: {

@@ -799,12 +799,53 @@ export const baseApi = createApi({
 		}),
 
 		adminUpdateProduct: builder.mutation({
-			query: ({ productId, formData }) => ({
-				url: `/admin/products/${productId}`,
-				method: 'PUT',
-				body: formData,
-			}),
-			invalidatesTags: ['AdminProduct'],
+			query: ({ productId, productData, images = {} }) => {
+				const formData = new FormData();
+
+				// ✅ Handle fields (objects/arrays/strings/numbers)
+				Object.entries(productData).forEach(([key, value]) => {
+					if (value !== null && value !== undefined) {
+						if (key === 'priceRange' && typeof value === 'object') {
+							formData.append('priceRange.min', value.min);
+							formData.append('priceRange.max', value.max);
+							if (value.currency) {
+								formData.append('priceRange.currency', value.currency);
+							}
+						} else if (key === 'vendorId') {
+							const vendorId =
+								typeof value === 'object' && value._id ? value._id : value;
+							formData.append('vendorId', vendorId.toString());
+						}
+						else if (Array.isArray(value)) {
+							value.forEach((item, index) => {
+								formData.append(`${key}[${index}]`, item);
+							});
+						} else {
+							formData.append(key, value.toString());
+						}
+					}
+				});
+
+				// ✅ Handle images
+				if (images.thumbnail) {
+					formData.append('thumbnail', images.thumbnail);
+				}
+				if (images.gallery && images.gallery.length > 0) {
+					Array.from(images.gallery).forEach((img) => {
+						formData.append('gallery', img);
+					});
+				}
+
+				return {
+					url: `/admin/products/${productId}`,
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: (result, error, { productId }) => [
+				{ type: 'AdminProduct', id: productId },
+				'AdminProduct',
+			],
 		}),
 
 		adminDeleteProduct: builder.mutation({

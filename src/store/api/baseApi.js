@@ -802,7 +802,6 @@ export const baseApi = createApi({
 			query: ({ productId, productData, images = {} }) => {
 				const formData = new FormData();
 
-				// ✅ Handle fields (objects/arrays/strings/numbers)
 				Object.entries(productData).forEach(([key, value]) => {
 					if (value !== null && value !== undefined) {
 						if (key === 'priceRange' && typeof value === 'object') {
@@ -812,11 +811,11 @@ export const baseApi = createApi({
 								formData.append('priceRange.currency', value.currency);
 							}
 						} else if (key === 'vendorId') {
+							// ✅ Always send only the _id string
 							const vendorId =
 								typeof value === 'object' && value._id ? value._id : value;
 							formData.append('vendorId', vendorId.toString());
-						}
-						else if (Array.isArray(value)) {
+						} else if (Array.isArray(value)) {
 							value.forEach((item, index) => {
 								formData.append(`${key}[${index}]`, item);
 							});
@@ -826,7 +825,6 @@ export const baseApi = createApi({
 					}
 				});
 
-				// ✅ Handle images
 				if (images.thumbnail) {
 					formData.append('thumbnail', images.thumbnail);
 				}
@@ -842,11 +840,9 @@ export const baseApi = createApi({
 					body: formData,
 				};
 			},
-			invalidatesTags: (result, error, { productId }) => [
-				{ type: 'AdminProduct', id: productId },
-				'AdminProduct',
-			],
+			invalidatesTags: ['AdminProduct'],
 		}),
+
 
 		adminDeleteProduct: builder.mutation({
 			query: (productId) => ({
@@ -918,7 +914,13 @@ export const baseApi = createApi({
 							if (value.min !== undefined) formData.append('priceRange[min]', value.min);
 							if (value.max !== undefined) formData.append('priceRange[max]', value.max);
 							if (value.currency) formData.append('priceRange[currency]', value.currency);
-						} else if (Array.isArray(value)) {
+						}
+						else if (key === 'vendorId') {
+							const vendorId =
+								typeof value === 'object' && value._id ? value._id : value;
+							formData.append('vendorId', vendorId.toString());
+						}
+						else if (Array.isArray(value)) {
 							// Handle arrays (features, tags) properly
 							value.forEach((item, index) => {
 								formData.append(`${key}[${index}]`, item);
@@ -946,7 +948,6 @@ export const baseApi = createApi({
 					url: '/admin/products',
 					method: 'POST',
 					body: formData,
-					// Important: do NOT set Content-Type header explicitly; browser will do it
 				};
 			},
 			invalidatesTags: [

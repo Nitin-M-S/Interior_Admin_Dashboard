@@ -634,7 +634,10 @@ const AdminProductManagement = () => {
 						Manage products in platform categories ({platformCategoryProductsCount} platform category products of {allProducts.length} total)
 					</p>
 				</div>
-				<Button onClick={() => setIsDialogOpen(true)} className="bg-blue-600 hover:bg-blue-700">
+				<Button onClick={() => {
+					setIsDialogOpen(true)
+					resetForm()
+					}} className="bg-blue-600 hover:bg-blue-700">
 					<Plus className="h-4 w-4 mr-2" />
 					Add New Product
 				</Button>
